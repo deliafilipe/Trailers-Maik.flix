@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-02T02:25:41Z",
+  "updated": "2026-12-02T02:33:14Z",
   "apk": {
     "versionCode": 16,
     "versionName": "1.0.16",
@@ -9,16 +9,16 @@
   },
   "tv": {
     "version": "1.16.0",
-    "url": "https://deliafilipe.github.io/Trailers-Maik.flix/app/tv/com.filipe.flixtv_1.16.0_all.ipk",
-    "sha256": "bc6ebe70197b98735033518806912b9e9f0a60de479410ddfb1316825cd25106",
+    "url": "https://github.com/deliafilipe/Trailers-Maik.flix/releases/download/tv-1.16.0/com.filipe.flixtv_1.16.0_all.ipk",
+    "sha256": "6c730da7d46861bd3e9b2ae0f71c7c59e8bf99ef362e18b6fb92b63a5f749341",
     "notes": "Player novo no estilo streaming; busca e Continuar assistindo não somem mais; busca mais rápida"
   },
   "samsung": {
     "version": "1.16.0",
-    "url": "https://deliafilipe.github.io/Trailers-Maik.flix/app/tv/MaikFlix_1.16.0_sem-assinatura.wgt",
-    "sha256": "09e75ed32112191b572def544769c690614bfa1a41f40ef28bfc1284c9940e4d",
-    "project": "https://deliafilipe.github.io/Trailers-Maik.flix/app/tv/MaikFlix-Samsung_1.16.0_projeto.zip",
-    "projectSha256": "5e1d66d1190e1a7d3503e2ef2f1d4a167797312bdd679752090089a5f8b6de9a",
+    "url": "https://github.com/deliafilipe/Trailers-Maik.flix/releases/download/tv-1.16.0/MaikFlix_1.16.0_sem-assinatura.wgt",
+    "sha256": "e14604a13f9a79ab646c5648cb47c025ea2f53a617a3a5bbc94203143046fc75",
+    "project": "https://github.com/deliafilipe/Trailers-Maik.flix/releases/download/tv-1.16.0/MaikFlix-Samsung_1.16.0_projeto.zip",
+    "projectSha256": "f2dc5a7e10a21d89aec7c920e062876a80a5008f49fd3b9a132e82d923d5a823",
     "notes": "Primeira versão para TV Samsung (Tizen); o .wgt precisa ser assinado na instalação"
   }
 }
