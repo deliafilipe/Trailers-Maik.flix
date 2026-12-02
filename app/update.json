@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-02T03:36:30Z",
+  "updated": "2026-12-02T04:01:07Z",
   "apk": {
     "versionCode": 16,
     "versionName": "1.0.16",
@@ -8,17 +8,17 @@
     "notes": "Celular: destaques do início deslizam para o lado (até 6, com indicadores e avanço automático)"
   },
   "tv": {
-    "version": "1.18.0",
-    "url": "https://github.com/deliafilipe/Trailers-Maik.flix/releases/download/tv-1.18.0/com.filipe.flixtv_1.18.0_all.ipk",
-    "sha256": "f859c24d4cea07c7978a91fb642fc64f082b137f5b7f9ed731bdb349533bfeba",
-    "notes": "Selos DUB/LEG/4K, detalhes com abas (Episódios, Semelhantes, Detalhes com elenco) e saudação no Início"
+    "version": "1.19.0",
+    "url": "https://github.com/deliafilipe/Trailers-Maik.flix/releases/download/tv-1.19.0/com.filipe.flixtv_1.19.0_all.ipk",
+    "sha256": "8f4f93cdf9d20a4f8daa7306b23d01a352f63c5812e1d9e0ae7b4ae8175c69b3",
+    "notes": "Menu lateral, fotos no elenco e navegação mais fluida"
   },
   "samsung": {
-    "version": "1.18.0",
-    "url": "https://github.com/deliafilipe/Trailers-Maik.flix/releases/download/tv-1.18.0/MaikFlix_1.18.0_sem-assinatura.wgt",
-    "sha256": "f7cdb4241109f4ccebc6dcab48c00cc54c443cf21ab4f604fd61f5dee96e96f4",
-    "project": "https://github.com/deliafilipe/Trailers-Maik.flix/releases/download/tv-1.18.0/MaikFlix-Samsung_1.18.0_projeto.zip",
-    "projectSha256": "2c24ae7bb8e7ea164d795bc8ec9e6da2a2468a74380a96ddadd704d993da673d",
-    "notes": "Selos DUB/LEG/4K, detalhes com abas (Episódios, Semelhantes, Detalhes com elenco) e saudação no Início"
+    "version": "1.19.0",
+    "url": "https://github.com/deliafilipe/Trailers-Maik.flix/releases/download/tv-1.19.0/MaikFlix_1.19.0_sem-assinatura.wgt",
+    "sha256": "e3129adde94ee72957b57a5b6c1f77b23211703e711269974be188dee2fa3ff2",
+    "project": "https://github.com/deliafilipe/Trailers-Maik.flix/releases/download/tv-1.19.0/MaikFlix-Samsung_1.19.0_projeto.zip",
+    "projectSha256": "dd693fcb913069b063c9c895fdbb40208cf3f98ae4cc6a4577e8675ea3bb103d",
+    "notes": "Menu lateral, fotos no elenco e navegação mais fluida"
   }
 }
