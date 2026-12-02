@@ -954,51 +954,15 @@
     H.offs = secs().map(function (s) { var r = o; o += LAY[s.layout].rowH; return r; });
   }
   function rowsBase() { return hasHero() && H.zone !== "rows" ? 796 : 580; }
-  // "Boa noite, Maik" + o que faz sentido agora (só na aba Início)
-  var GR = { key: "", t: 0 };
-  function greetLine() {
-    for (var i = 0; i < RECENT.length; i++) {
-      var e = RECENT[i], c = CONT[e.k];
-      if (!c || !e.s) continue;
-      var it = unsnap(e.s); if (!it) continue;
-      if (e.s.t === "series") {
-        var eps = it.episodes || EPCACHE[it.key], m = /T(\d+) E(\d+)/.exec(e.l || ""), left = -1;
-        if (eps && m) { var at = -1; eps.forEach(function (x, j) { if (x.season === +m[1] && x.episode === +m[2]) at = j; }); if (at >= 0) left = eps.length - at - (c.done ? 1 : 0); }
-        if (left === 1) return "Falta 1 episódio para terminar <b>" + esc(it.name) + "</b>";
-        if (left > 1 && left <= 4) return "Faltam " + left + " episódios para terminar <b>" + esc(it.name) + "</b>";
-        if (c.done) return "Próximo episódio de <b>" + esc(it.name) + "</b> está esperando você";
-        return "Continue <b>" + esc(it.name) + "</b>" + (c.sub ? " · " + esc(c.sub) : "");
-      }
-      return "Termine <b>" + esc(it.name) + "</b> · " + esc(c.sub || "");
-    }
-    var ne = Object.keys(NEWEP)[0];
-    if (ne && FAV[ne]) { var nx = unsnap(FAV[ne].s); if (nx) return "Saiu episódio novo de <b>" + esc(nx.name) + "</b>"; }
-    if (natalSeason() && COLL.rows && COLL.rows.some(function (r) { return r.g === "natal"; })) return "Clima de Natal: veja o <b>Especial de Natal</b>";
-    var h = new Date().getHours();
-    return h >= 18 || h < 5 ? "Que tal um filme hoje à noite?" : h < 12 ? "Comece o dia com uma série leve" : "Uma pausa para um episódio?";
-  }
-  function renderGreet() {
-    var el = $("greet"); if (!el) return;
-    var p = page(), show = !!(p && p.id === "home" && screen === "home");
-    el.style.display = show ? "" : "none";
-    if (!show) return;
-    var h = new Date().getHours(), hi = (h >= 5 && h < 12 ? "Bom dia" : h >= 12 && h < 18 ? "Boa tarde" : "Boa noite") + ", " + PROF.name;
-    var key = hi + "|" + (RECENT[0] && RECENT[0].ts) + "|" + Math.floor(Date.now() / 600000);
-    if (key === GR.key) return;
-    GR.key = key;
-    $("greetHi").textContent = hi;
-    $("greetSub").innerHTML = greetLine();
-  }
   function setPage(i) { if (S.mood && PAGES[i] && PAGES[i].id !== "search") S.mood = null; H.pageIdx = i; H.row = 0; H.cols = []; H.heroIdx = 0; H.heroBtn = 0; fullRender(); }
   function fullRender() {
     clearRows(); computeOffsets(); renderNav(); applyHomeClass();
     if (page().id === "search") { previewStop(); renderSearch(true); buildIndex(function () {}); }   // índice pronto quando a 1ª letra chegar
     else { renderHero(); renderRows(); updateInfo(true); }
-    renderGreet();
     emptyCheck(); heroTick();
   }
   function refreshHome() {
-    applyHomeClass(); renderNav(); renderHeroBtns(); renderRows(); renderGreet();
+    applyHomeClass(); renderNav(); renderHeroBtns(); renderRows();
     if (H.zone !== "rows" && hasHero()) previewSchedule(page().featured[H.heroIdx], $("heroBg"));
     else updateInfo(true);
     heroTick();
@@ -3519,11 +3483,12 @@
     bgT = setTimeout(function () {
       if (screen === "player" || Date.now() - lastKey < 3000) { scheduleBg(8000); return; }
       var ts = pstore("bgTs") || {}, now = Date.now();
-      computeTop().then(function () {
+      function ok() {}
+      computeColl(false).then(null, ok).then(function () { return computeTop(); }).then(null, ok).then(function () {
         if (now - (ts.ne || 0) > 6 * 3600000) { ts.ne = now; pstore("bgTs", ts); return checkNewEps(); }
-      }).then(function () {
+      }).then(null, ok).then(function () {
         if (hasTmdb() && now - (ts.up || 0) > 12 * 3600000) { ts.up = now; pstore("bgTs", ts); return checkUpcoming(); }
-      }).then(function () { return computeColl(false); }).then(null, function () {});
+      }).then(null, ok).then(function () { scheduleBg(30 * 60000); });
     }, delay);
   }
 
@@ -3637,12 +3602,13 @@
         }, res);
       });
     }).then(function () {
+      publish([[], []], true);                               // coleções aparecem já, só com o catálogo
       if (!hasTmdb()) return [[], []];
-      var mv = [], tv = [];
+      var mv = [], tv = [], t0 = Date.now();
       return withMap().then(function () {
         var i = 0;
         function next() {
-          if (i >= MGEN.length + SGEN.length) return [mv, tv];
+          if (i >= MGEN.length + SGEN.length || Date.now() - t0 > 4 * 60000) return [mv, tv];
           var isTv = i >= MGEN.length, gid = isTv ? SGEN[i - MGEN.length][0] : MGEN[i][0];
           i++;
           return gentle(200).then(function () { return discover(isTv, gid); }).then(function (l) {
@@ -3653,7 +3619,8 @@
         }
         return next();
       });
-    }).then(function (tm) {
+    }).then(function (tm) { publish(tm, false); collRunning = false; }).then(null, function () { collRunning = false; });
+    function publish(tm, partial) {
       var rows = [];
       FRANCH.forEach(function (f, i) {
         var l = dedupe(fr[i], true);
@@ -3670,11 +3637,11 @@
       }
       MGEN.forEach(function (x, i) { genreRow(x[1], tm[0][i], gm[i], "mg"); });
       SGEN.forEach(function (x, i) { genreRow(x[1], tm[1][i], gs[i], "sg"); });
-      COLL = { ts: Date.now(), basis: basis, rows: rows };
+      if (partial && COLL.basis === basis && COLL.rows.length >= rows.length) return;   // não troca o completo pelo parcial
+      COLL = { ts: partial ? 0 : Date.now(), basis: basis, rows: rows };
       dbPut("kv", collKey(), COLL);
-      collRunning = false;
       pagesDirty = true; scheduleRebuild();
-    }).then(null, function () { collRunning = false; });
+    }
   }
   function collRows() {
     var out = { natal: null, sagas: [], genres: [] };
@@ -4586,7 +4553,7 @@
     showHome();
     idleStatus();
     scheduleRecs(12000);
-    scheduleBg(15000);
+    scheduleBg(8000);
     setTimeout(function () { idleWait(function () { if (hasTmdb() && screen !== "player") warmHost(); }); }, 6000);
     setTimeout(pruneTm, 30000);
     if (!updTimer) { updTimer = true; setTimeout(checkUpdate, 20000); setInterval(checkUpdate, 12 * 3600000); }

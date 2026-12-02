@@ -712,14 +712,6 @@ body.ptr .navi:hover, body.ptr .btn:hover, body.ptr .key:hover, body.ptr .pill:h
 .ifR span { color: #e8e8ee; font-weight: 600; }
 .ifR .mc, .ifR span span { vertical-align: middle; }
 
-/* ---------- saudação no Início ---------- */
-#greet { position: absolute; left: 80px; top: 150px; width: 1150px; z-index: 6; pointer-events: none;
-  -webkit-transition: opacity .35s; transition: opacity .35s; text-shadow: 0 2px 18px rgba(0,0,0,.65); }
-#greetHi { font-size: 46px; font-weight: 800; letter-spacing: -1px; color: #fff; }
-#greetSub { margin-top: 8px; font-size: 27px; font-weight: 500; color: #d2d2da; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-#greetSub b { color: #fff; font-weight: 800; }
-#home.st-browse #greet, #home.searching #greet, #hero.pvOn ~ #greet { opacity: 0; }
-
 /* =========================================================
    MENU LATERAL (substitui a barra do topo)
    ========================================================= */
@@ -751,12 +743,12 @@ body.ptr .navi:hover, body.ptr .btn:hover, body.ptr .key:hover, body.ptr .pill:h
 #home.navOpen .navi .nlb { opacity: 1; }
 #home.navOpen .navi.focus { color: #111; background: #fff; }
 #home.navOpen .navi.focus:before { display: none; }
-#home.navOpen #hero, #home.navOpen #info, #home.navOpen #rows, #home.navOpen #search, #home.navOpen #greet, #home.navOpen #emptyMsg { opacity: .3; }
+#home.navOpen #hero, #home.navOpen #info, #home.navOpen #rows, #home.navOpen #search, #home.navOpen #emptyMsg { opacity: .3; }
 #home.st-browse #topnav { -webkit-transform: none; transform: none; opacity: 1; }
 #syncStatus, #clock { z-index: 11; }
 #home.st-browse #clock, #home.st-browse #syncStatus { opacity: 0; }
 /* conteúdo afastado da coluna de ícones */
-#heroInfo, #infoText, #greet { left: 150px; }
+#heroInfo, #infoText { left: 150px; }
 #rows { left: 70px; }
 #search { left: 70px; width: 1850px; }
 #searchRight { width: 1100px; }
