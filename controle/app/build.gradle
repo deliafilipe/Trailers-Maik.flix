@@ -1,0 +1,47 @@
+plugins {
+    id "com.android.application"
+}
+
+android {
+    namespace "com.filipe.controlelg"
+    compileSdk 34
+
+    defaultConfig {
+        applicationId "com.filipe.controlelg"
+        minSdk 21
+        targetSdk 34
+        versionCode 1
+        versionName "1.0.0"
+    }
+
+    buildFeatures { buildConfig true }
+
+    signingConfigs {
+        release {
+            // a chave fica nos Secrets do GitHub (CONTROLE_KEYSTORE etc.), nunca no repositório
+            def ks = System.getenv("CONTROLE_KS_FILE")
+            if (ks) {
+                storeFile file(ks)
+                storePassword System.getenv("CONTROLE_KS_PASS")
+                keyAlias System.getenv("CONTROLE_KEY_ALIAS")
+                keyPassword System.getenv("CONTROLE_KEY_PASS")
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig System.getenv("CONTROLE_KS_FILE") ? signingConfigs.release : signingConfigs.debug
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_1_8
+        targetCompatibility JavaVersion.VERSION_1_8
+    }
+}
+
+dependencies {
+    implementation "com.squareup.okhttp3:okhttp:4.12.0"
+}

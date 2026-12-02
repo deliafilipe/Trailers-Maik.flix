@@ -1,3 +1,7 @@
 out/
 saida/
 __pycache__/
+controle/.gradle/
+controle/build/
+controle/app/build/
+*.jks

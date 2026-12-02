@@ -1,0 +1,77 @@
+# Gera o APK do Controle LG (pasta controle/) e publica a release controle-X.Y.Z
+# quando o versionName em controle/app/build.gradle ainda não tem release.
+# Assinatura: usa os Secrets CONTROLE_KEYSTORE (base64 do .jks), CONTROLE_KS_PASS,
+# CONTROLE_KEY_ALIAS e CONTROLE_KEY_PASS. Sem eles, assina com chave de teste.
+name: Publicar Controle LG
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "controle/**"
+      - ".github/workflows/controle-release.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: controle-release
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.7"
+
+      - name: Chave de assinatura
+        id: key
+        env:
+          KS: ${{ secrets.CONTROLE_KEYSTORE }}
+        run: |
+          if [ -n "$KS" ]; then
+            echo "$KS" | base64 -d > "$RUNNER_TEMP/controle.jks"
+            echo "CONTROLE_KS_FILE=$RUNNER_TEMP/controle.jks" >> "$GITHUB_ENV"
+            echo "oficial=1" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::Sem o Secret CONTROLE_KEYSTORE: APK assinado com chave de teste."
+            echo "oficial=0" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Gerar APK
+        working-directory: controle
+        env:
+          CONTROLE_KS_PASS: ${{ secrets.CONTROLE_KS_PASS }}
+          CONTROLE_KEY_ALIAS: ${{ secrets.CONTROLE_KEY_ALIAS }}
+          CONTROLE_KEY_PASS: ${{ secrets.CONTROLE_KEY_PASS }}
+        run: |
+          gradle --no-daemon assembleRelease
+          V=$(grep -oP 'versionName "\K[^"]+' app/build.gradle)
+          mkdir -p ../out
+          cp app/build/outputs/apk/release/app-release.apk "../out/ControleLG_$V.apk"
+          cd ../out && sha256sum *.apk | tee SHA256SUMS.txt
+          echo "V=$V" >> "$GITHUB_ENV"
+
+      - name: Publicar release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "controle-$V" >/dev/null 2>&1; then echo "controle-$V já existe."; exit 0; fi
+          { cat controle/NOTAS.md; echo; echo 'SHA-256:'; echo '```'; cat out/SHA256SUMS.txt; echo '```'; } > notas.md
+          PRE=""; [ "${{ steps.key.outputs.oficial }}" = "1" ] || PRE="--prerelease"
+          gh release create "controle-$V" --target "$GITHUB_SHA" --title "Controle LG $V" --notes-file notas.md $PRE out/*.apk out/SHA256SUMS.txt
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: controle-lg-${{ env.V }}
+          path: out/*

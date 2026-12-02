@@ -1,0 +1,544 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Controle LG</title>
+<style>
+:root {
+  --bg: #0b0b10; --card: #17171f; --card2: #20202a; --line: #2b2b37; --tx: #f4f4f7; --mut: #9a9aa8;
+  --red: #e50914; --red2: #ff2a36; --ok: #2fd27a;
+}
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--tx); font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; overflow: hidden; touch-action: manipulation; }
+button { font: inherit; color: inherit; border: 0; background: none; padding: 0; cursor: pointer; }
+svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; display: block; }
+.scr { position: absolute; inset: 0; display: none; flex-direction: column; }
+.scr.on { display: flex; }
+
+/* ---------- conexão ---------- */
+#setup { padding: 28px 20px 20px; overflow-y: auto; }
+.brand { display: flex; align-items: center; gap: 12px; margin-bottom: 26px; }
+.brand .lg { width: 44px; height: 44px; border-radius: 13px; background: var(--red); display: flex; align-items: center; justify-content: center; }
+.brand .lg svg { color: #fff; }
+.brand h1 { margin: 0; font-size: 24px; font-weight: 800; letter-spacing: -.5px; }
+.brand h1 i { font-style: normal; color: var(--red); }
+.hint { color: var(--mut); font-size: 14px; line-height: 1.45; margin: 0 0 16px; }
+.sec { font-size: 13px; font-weight: 700; color: var(--mut); text-transform: uppercase; letter-spacing: 1px; margin: 22px 0 10px; display: flex; align-items: center; justify-content: space-between; }
+.sec button { color: var(--red2); text-transform: none; letter-spacing: 0; font-size: 14px; }
+.tvi { display: flex; align-items: center; gap: 14px; width: 100%; padding: 16px; margin-bottom: 10px; border-radius: 16px; background: var(--card); text-align: left; }
+.tvi:active { background: var(--card2); }
+.tvi .ic { width: 42px; height: 42px; border-radius: 12px; background: var(--card2); display: flex; align-items: center; justify-content: center; flex: none; }
+.tvi b { display: block; font-size: 16px; }
+.tvi span { font-size: 13px; color: var(--mut); }
+.tvi .go { margin-left: auto; color: var(--mut); }
+.empty { padding: 18px; border-radius: 16px; border: 1px dashed var(--line); color: var(--mut); font-size: 14px; line-height: 1.5; }
+.row { display: flex; gap: 10px; }
+input.ip { flex: 1; min-width: 0; height: 52px; border-radius: 14px; border: 1px solid var(--line); background: var(--card); color: var(--tx); font-size: 17px; padding: 0 16px; outline: none; -webkit-user-select: text; user-select: text; }
+input.ip:focus { border-color: var(--red); }
+.btn { height: 52px; padding: 0 20px; border-radius: 14px; background: var(--red); color: #fff; font-weight: 700; font-size: 16px; }
+.btn:active { background: #b8070f; }
+.btn.ghost { background: var(--card2); }
+.spin { width: 18px; height: 18px; border-radius: 50%; border: 2.5px solid var(--line); border-top-color: var(--red); animation: sp .8s linear infinite; display: inline-block; vertical-align: -3px; }
+@keyframes sp { to { transform: rotate(360deg); } }
+#status { margin-top: 18px; min-height: 20px; font-size: 14px; color: var(--mut); }
+#status.err { color: #ff7a7a; }
+
+/* aceite na TV */
+#prompt { align-items: center; justify-content: center; padding: 30px; text-align: center; }
+.tvart { width: 200px; height: 128px; border-radius: 12px; border: 4px solid #3a3a48; position: relative; margin-bottom: 30px; background: #111118; }
+.tvart:after { content: ""; position: absolute; left: 70px; right: 70px; bottom: -16px; height: 8px; border-radius: 4px; background: #3a3a48; }
+.tvart .pop { position: absolute; left: 34px; right: 34px; top: 30px; height: 60px; border-radius: 8px; background: #fff; display: flex; align-items: center; justify-content: center; gap: 6px; animation: pulse 1.6s ease-in-out infinite; }
+.tvart .pop i { width: 40px; height: 14px; border-radius: 4px; background: var(--red); display: block; }
+.tvart .pop i + i { background: #ccc; }
+@keyframes pulse { 50% { transform: scale(1.06); } }
+#prompt h2 { margin: 0 0 10px; font-size: 22px; }
+#prompt p { margin: 0 0 26px; color: var(--mut); line-height: 1.5; }
+
+/* ---------- controle ---------- */
+#remote { padding: 14px 16px 16px; }
+.top { display: flex; align-items: center; gap: 10px; height: 48px; flex: none; }
+.who { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; padding: 6px 12px 6px 6px; border-radius: 24px; text-align: left; }
+.who:active { background: var(--card); }
+.dot { width: 10px; height: 10px; border-radius: 50%; background: var(--mut); flex: none; margin-left: 8px; }
+.dot.on { background: var(--ok); box-shadow: 0 0 10px rgba(47,210,122,.6); }
+.dot.wait { background: #f5b301; }
+.who b { display: block; font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.who span { display: block; font-size: 12px; color: var(--mut); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cbtn { width: 48px; height: 48px; border-radius: 50%; background: var(--card); display: flex; align-items: center; justify-content: center; flex: none; }
+.cbtn:active, .cbtn.act { background: var(--card2); }
+.cbtn.pw { color: var(--red2); }
+.cbtn.pw.armed { background: var(--red); color: #fff; }
+
+.tools { display: flex; justify-content: space-between; margin: 14px 0 6px; flex: none; }
+.tool { display: flex; flex-direction: column; align-items: center; gap: 6px; width: 23%; font-size: 12px; color: var(--mut); }
+.tool .cbtn { width: 54px; height: 54px; color: var(--tx); }
+.tool:active .cbtn { background: var(--card2); }
+
+.mid { flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; position: relative; }
+.seg { display: flex; background: var(--card); border-radius: 20px; padding: 3px; margin-bottom: 10px; flex: none; }
+.seg button { padding: 7px 16px; border-radius: 17px; font-size: 13px; font-weight: 600; color: var(--mut); }
+.seg button.on { background: var(--card2); color: var(--tx); }
+
+.pad { position: relative; width: min(74vw, 300px); height: min(74vw, 300px); border-radius: 50%; background: radial-gradient(circle at 50% 40%, #22222c, #15151c 70%); box-shadow: inset 0 1px 0 rgba(255,255,255,.06), 0 12px 30px rgba(0,0,0,.45); flex: none; }
+.pad .ar { position: absolute; width: 34%; height: 34%; display: flex; align-items: center; justify-content: center; color: #d8d8e2; border-radius: 50%; }
+.pad .ar:active, .pad .ar.hit { color: #fff; background: rgba(255,255,255,.06); }
+.pad .ar svg { width: 30px; height: 30px; stroke-width: 2.4; }
+.pad .u { left: 33%; top: 1%; } .pad .d { left: 33%; bottom: 1%; } .pad .l { left: 1%; top: 33%; } .pad .r { right: 1%; top: 33%; }
+.pad .ok { position: absolute; left: 31%; top: 31%; width: 38%; height: 38%; border-radius: 50%; background: linear-gradient(#2c2c38, #22222c); box-shadow: 0 6px 16px rgba(0,0,0,.5), inset 0 1px 0 rgba(255,255,255,.08); font-weight: 800; font-size: 18px; letter-spacing: 1px; }
+.pad .ok:active, .pad .ok.hit { background: var(--red); }
+
+.touch { width: 100%; flex: 1; min-height: 220px; border-radius: 26px; background: var(--card); border: 1px solid var(--line); position: relative; display: none; touch-action: none; overflow: hidden; }
+.touch.on { display: block; }
+.touch .tip { position: absolute; left: 0; right: 40px; top: 50%; transform: translateY(-50%); text-align: center; color: var(--mut); font-size: 14px; line-height: 1.6; pointer-events: none; }
+.touch .scr2 { position: absolute; right: 0; top: 0; bottom: 0; width: 40px; border-left: 1px solid var(--line); display: flex; align-items: center; justify-content: center; color: var(--mut); }
+.touch .fx { position: absolute; width: 56px; height: 56px; margin: -28px 0 0 -28px; border-radius: 50%; background: rgba(229,9,20,.35); pointer-events: none; opacity: 0; transition: opacity .3s; }
+
+.nav3 { display: flex; justify-content: center; gap: 26px; margin: 12px 0 4px; flex: none; }
+
+.bottom { display: flex; gap: 12px; align-items: stretch; margin-top: 12px; flex: none; }
+.rock { width: 64px; border-radius: 32px; background: var(--card); display: flex; flex-direction: column; align-items: center; justify-content: space-between; flex: none; height: 150px; overflow: hidden; }
+.rock button { width: 100%; height: 56px; display: flex; align-items: center; justify-content: center; }
+.rock button:active { background: var(--card2); }
+.rock .lb { font-size: 11px; font-weight: 800; color: var(--mut); letter-spacing: 1px; }
+.rock .lv { font-size: 13px; color: var(--tx); font-weight: 700; margin-top: -2px; }
+.center { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 10px; }
+.media { display: flex; justify-content: space-between; background: var(--card); border-radius: 22px; padding: 4px; }
+.media button { flex: 1; height: 46px; border-radius: 18px; display: flex; align-items: center; justify-content: center; }
+.media button:active { background: var(--card2); }
+.small { display: flex; gap: 10px; }
+.small button { flex: 1; height: 52px; border-radius: 18px; background: var(--card); display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 13px; font-weight: 600; }
+.small button:active { background: var(--card2); }
+.small button.muted { color: var(--red2); }
+
+.apps { display: flex; gap: 10px; overflow-x: auto; margin: 14px -16px 0; padding: 0 16px 2px; flex: none; scrollbar-width: none; }
+.apps::-webkit-scrollbar { display: none; }
+.app { flex: none; width: 66px; text-align: center; font-size: 11px; color: var(--mut); }
+.app .ai { width: 66px; height: 66px; border-radius: 18px; background: var(--card); display: flex; align-items: center; justify-content: center; overflow: hidden; margin-bottom: 5px; border: 2px solid transparent; }
+.app .ai img { width: 100%; height: 100%; object-fit: cover; }
+.app .ai b { font-size: 22px; color: #fff; }
+.app.fg .ai { border-color: var(--red); }
+.app span { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+#banner { position: absolute; left: 16px; right: 16px; top: 66px; z-index: 5; padding: 12px 14px; border-radius: 14px; background: #2a1a1c; color: #ffd0d3; font-size: 14px; display: none; align-items: center; gap: 10px; }
+#banner.on { display: flex; }
+#banner button { margin-left: auto; color: #fff; font-weight: 700; }
+
+/* ---------- folhas ---------- */
+#shade { position: absolute; inset: 0; background: rgba(0,0,0,.55); z-index: 10; display: none; }
+#shade.on { display: block; }
+.sheet { position: absolute; left: 0; right: 0; bottom: 0; z-index: 11; background: #14141b; border-radius: 24px 24px 0 0; padding: 10px 18px 22px; transform: translateY(105%); transition: transform .22s ease; max-height: 82%; overflow-y: auto; }
+.sheet.on { transform: none; }
+.sheet .grip { width: 40px; height: 5px; border-radius: 3px; background: var(--line); margin: 0 auto 14px; }
+.sheet h3 { margin: 0 0 14px; font-size: 18px; }
+.num { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.num button { height: 58px; border-radius: 16px; background: var(--card); font-size: 22px; font-weight: 700; }
+.num button:active { background: var(--card2); }
+.colors { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-top: 14px; }
+.colors button { height: 40px; border-radius: 12px; }
+.extra { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 10px; }
+.extra button { height: 46px; border-radius: 14px; background: var(--card); font-size: 13px; font-weight: 600; }
+.list button { display: flex; align-items: center; gap: 12px; width: 100%; padding: 14px; border-radius: 14px; background: var(--card); margin-bottom: 8px; text-align: left; font-size: 15px; }
+.list button.cur { outline: 2px solid var(--red); }
+.list button span { margin-left: auto; font-size: 12px; color: var(--mut); }
+.kbrow { display: flex; gap: 8px; }
+.kbrow input { flex: 1; min-width: 0; height: 52px; border-radius: 14px; border: 1px solid var(--line); background: var(--card); color: var(--tx); font-size: 17px; padding: 0 14px; outline: none; -webkit-user-select: text; user-select: text; }
+.kbnote { font-size: 13px; color: var(--mut); margin: 10px 0 0; line-height: 1.45; }
+#toast { position: absolute; left: 50%; bottom: 30px; transform: translateX(-50%) translateY(20px); background: #2c2c38; color: #fff; padding: 11px 18px; border-radius: 22px; font-size: 14px; z-index: 20; opacity: 0; transition: opacity .2s, transform .2s; pointer-events: none; white-space: nowrap; max-width: 92%; overflow: hidden; text-overflow: ellipsis; }
+#toast.on { opacity: 1; transform: translateX(-50%); }
+#kbHint { position: absolute; left: 16px; right: 16px; bottom: 16px; z-index: 6; display: none; align-items: center; gap: 10px; padding: 14px 16px; border-radius: 16px; background: var(--red); color: #fff; font-weight: 700; font-size: 15px; box-shadow: 0 10px 30px rgba(229,9,20,.35); }
+#kbHint.on { display: flex; }
+@media (max-height: 700px) { .pad { width: min(64vw, 250px); height: min(64vw, 250px); } .rock { height: 132px; } .rock button { height: 48px; } .tools { margin-top: 8px; } }
+</style>
+</head>
+<body>
+
+<!-- conexão -->
+<div id="setup" class="scr">
+  <div class="brand"><div class="lg"><svg viewBox="0 0 24 24"><rect x="7" y="2" width="10" height="20" rx="5"/><circle cx="12" cy="8" r="2.2"/><path d="M10 14h.01M14 14h.01M10 17.5h.01M14 17.5h.01"/></svg></div><h1>Controle <i>LG</i></h1></div>
+  <p class="hint">O celular e a TV precisam estar no <b>mesmo Wi-Fi</b>, e a TV precisa estar ligada.</p>
+  <div class="sec">TVs encontradas <button id="again">Procurar de novo</button></div>
+  <div id="found"></div>
+  <div class="sec">Ou digite o IP da TV</div>
+  <div class="row"><input id="ipIn" class="ip" inputmode="decimal" placeholder="192.168.0.10" autocomplete="off"><button id="ipGo" class="btn">Conectar</button></div>
+  <p class="hint" style="margin-top:10px">Na TV: Configurações › Geral › Rede › Wi-Fi (ou Cabo) › Configurações avançadas mostra o endereço IP.</p>
+  <div id="status"></div>
+</div>
+
+<div id="prompt" class="scr">
+  <div class="tvart"><div class="pop"><i></i><i></i></div></div>
+  <h2>Aceite na TV</h2>
+  <p>Apareceu um aviso na tela da TV pedindo permissão.<br>Escolha <b>Aceitar</b> com o controle da TV.<br>Isso só é pedido na primeira vez.</p>
+  <button class="btn ghost" id="cancelPrompt">Cancelar</button>
+</div>
+
+<!-- controle -->
+<div id="remote" class="scr">
+  <div class="top">
+    <button class="who" id="who"><i class="dot" id="dot"></i><div style="min-width:0"><b id="tvName">TV LG</b><span id="tvSub">Conectado</span></div></button>
+    <button class="cbtn pw" id="power" aria-label="Ligar/desligar"><svg viewBox="0 0 24 24"><path d="M12 3v8"/><path d="M6.3 7.3a8 8 0 1 0 11.4 0"/></svg></button>
+  </div>
+  <div id="banner"><span id="bannerTx">Desconectado da TV</span><button id="bannerBtn">Reconectar</button></div>
+
+  <div class="tools">
+    <button class="tool" data-k="input"><span class="cbtn"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="12" rx="2"/><path d="M8 21h8M12 17v4M10 9l3 2-3 2"/></svg></span>Entrada</button>
+    <button class="tool" data-k="num"><span class="cbtn"><svg viewBox="0 0 24 24"><path d="M5 7h.01M12 7h.01M19 7h.01M5 12h.01M12 12h.01M19 12h.01M5 17h.01M12 17h.01M19 17h.01" stroke-width="3.2"/></svg></span>Números</button>
+    <button class="tool" data-k="kb"><span class="cbtn"><svg viewBox="0 0 24 24"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/></svg></span>Teclado</button>
+    <button class="tool" data-b="MENU"><span class="cbtn"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></span>Ajustes</button>
+  </div>
+
+  <div class="mid">
+    <div class="seg"><button class="on" data-mode="pad">Setas</button><button data-mode="touch">Touchpad</button></div>
+    <div class="pad" id="pad">
+      <button class="ar u" data-b="UP" data-rep="1"><svg viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></svg></button>
+      <button class="ar d" data-b="DOWN" data-rep="1"><svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button>
+      <button class="ar l" data-b="LEFT" data-rep="1"><svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></button>
+      <button class="ar r" data-b="RIGHT" data-rep="1"><svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button>
+      <button class="ok" data-b="ENTER">OK</button>
+    </div>
+    <div class="touch" id="touch"><div class="tip">Deslize para mover o cursor<br>Toque para clicar</div><div class="scr2"><svg viewBox="0 0 24 24"><path d="M8 9l4-4 4 4M8 15l4 4 4-4"/></svg></div><i class="fx" id="fx"></i></div>
+    <div class="nav3">
+      <button class="cbtn" data-b="BACK" aria-label="Voltar"><svg viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></svg></button>
+      <button class="cbtn" data-b="HOME" aria-label="Início"><svg viewBox="0 0 24 24"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg></button>
+      <button class="cbtn" data-b="EXIT" aria-label="Sair"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </div>
+  </div>
+
+  <div class="bottom">
+    <div class="rock">
+      <button data-v="up" data-rep="1" aria-label="Volume +"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
+      <div style="text-align:center"><div class="lb">VOL</div><div class="lv" id="vol">–</div></div>
+      <button data-v="down" data-rep="1" aria-label="Volume −"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button>
+    </div>
+    <div class="center">
+      <div class="media">
+        <button data-m="rewind" aria-label="Voltar"><svg viewBox="0 0 24 24"><path d="M11 18l-7-6 7-6zM20 18l-7-6 7-6z" fill="currentColor"/></svg></button>
+        <button data-m="play" aria-label="Play"><svg viewBox="0 0 24 24"><path d="M7 5l12 7-12 7z" fill="currentColor"/></svg></button>
+        <button data-m="pause" aria-label="Pausar"><svg viewBox="0 0 24 24"><path d="M7 5h3v14H7zM14 5h3v14h-3z" fill="currentColor"/></svg></button>
+        <button data-m="fastForward" aria-label="Avançar"><svg viewBox="0 0 24 24"><path d="M13 18l7-6-7-6zM4 18l7-6-7-6z" fill="currentColor"/></svg></button>
+      </div>
+      <div class="small">
+        <button id="mute"><svg viewBox="0 0 24 24"><path d="M11 5L6 9H2v6h4l5 4z"/><path d="M23 9l-6 6M17 9l6 6"/></svg>Mudo</button>
+        <button data-b="INFO"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 16v-4M12 8h.01"/></svg>Info</button>
+      </div>
+    </div>
+    <div class="rock">
+      <button data-c="up" data-rep="1" aria-label="Canal +"><svg viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></svg></button>
+      <div class="lb">CH</div>
+      <button data-c="down" data-rep="1" aria-label="Canal −"><svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button>
+    </div>
+  </div>
+
+  <div class="apps" id="apps"></div>
+  <button id="kbHint"><svg viewBox="0 0 24 24"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/></svg>A TV pediu texto: toque para digitar</button>
+</div>
+
+<div id="shade"></div>
+<div class="sheet" id="sNum"><div class="grip"></div><h3>Números</h3>
+  <div class="num"></div>
+  <div class="colors"><button data-b="RED" style="background:#e53935"></button><button data-b="GREEN" style="background:#43a047"></button><button data-b="YELLOW" style="background:#fdd835"></button><button data-b="BLUE" style="background:#1e88e5"></button></div>
+  <div class="extra"><button data-b="CC">Legendas</button><button data-b="QMENU">Menu rápido</button><button data-b="RECENT">Recentes</button></div>
+</div>
+<div class="sheet" id="sInput"><div class="grip"></div><h3>Entrada</h3><div class="list" id="inputs"></div></div>
+<div class="sheet" id="sKb"><div class="grip"></div><h3>Digitar na TV</h3>
+  <div class="kbrow"><input id="kb" type="text" placeholder="Escreva aqui…" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="send"><button class="btn" id="kbGo">OK</button></div>
+  <div class="row" style="margin-top:10px"><button class="btn ghost" id="kbDel" style="flex:1">Apagar letra</button><button class="btn ghost" id="kbClr" style="flex:1">Limpar tudo</button></div>
+  <p class="kbnote">Funciona quando um campo de texto está aberto na TV (busca do YouTube, Netflix, Maik.Flix…).</p>
+</div>
+<div class="sheet" id="sTv"><div class="grip"></div><h3 id="sTvT">TV</h3><div class="list">
+  <button id="tvSwitch">Trocar de TV<span>procurar outra</span></button>
+  <button id="tvForget">Esquecer esta TV<span>pede o aceite de novo</span></button>
+  <button id="tvOff">Desligar a TV</button>
+</div><p class="kbnote" id="tvVer"></p></div>
+<div id="toast"></div>
+
+<script>
+(function () {
+  "use strict";
+  // fora do Android (teste no navegador) usa uma TV de mentira
+  var T = window.TV || {
+    discover: function () { setTimeout(function () { App.onFound([{ ip: "192.168.0.23", name: "[LG] webOS TV UN50" }]); }, 600); },
+    connect: function (ip) { setTimeout(function () { App.onState("connecting", ip); }, 10); setTimeout(function () { App.onState("connected", ip); }, 400); },
+    disconnect: function () {}, req: function (u, p, id) { log("req", u, p); fake(u, id); return id; }, sub: function (u, p, id) { fake(u, id); return id; },
+    btn: function (b) { log("btn", b); }, move: function () {}, click: function () { log("click"); }, scroll: function () {},
+    wake: function () { return false; }, hasMac: function () { return false; }, lastIp: function () { return ""; }, forget: function () {},
+    connected: function () { return true; }, buzz: function () {}, version: function () { return "teste"; }, exit: function () {}
+  };
+  function log() { if (window.console) console.log.apply(console, arguments); }
+  function fake(u, id) {
+    var r = null;
+    if (/getVolume/.test(u)) r = { volumeStatus: { volume: 14, muteStatus: false } };
+    if (/listLaunchPoints/.test(u)) r = { launchPoints: [{ id: "netflix", title: "Netflix" }, { id: "youtube.leanback.v4", title: "YouTube" }, { id: "com.filipe.flixtv", title: "Maik.Flix" }, { id: "com.webos.app.livetv", title: "TV ao vivo" }, { id: "globoplay", title: "Globoplay" }, { id: "amazon", title: "Prime Video" }] };
+    if (/getForegroundAppInfo/.test(u)) r = { appId: "com.filipe.flixtv" };
+    if (/getExternalInputList/.test(u)) r = { devices: [{ id: "HDMI_1", label: "HDMI 1", connected: true }, { id: "HDMI_2", label: "HDMI 2", connected: false }] };
+    if (r) setTimeout(function () { App.onMsg(id, { type: "response", id: id, payload: r }); }, 50);
+  }
+  function $(id) { return document.getElementById(id); }
+  function qa(s, el) { return Array.prototype.slice.call((el || document).querySelectorAll(s)); }
+  function esc(s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+  function ls(k, v) { try { if (arguments.length > 1) localStorage.setItem(k, JSON.stringify(v)); else return JSON.parse(localStorage.getItem(k)); } catch (e) {} }
+
+  var S = { ip: "", name: "", state: "", mode: ls("mode") || "pad", muted: false, vol: null, fg: "", apps: [], tvs: ls("tvs") || {}, auto: false, retry: 0, rt: null, pwArm: 0 };
+  var cbs = {}, seq = 0;
+  function req(uri, payload, cb) { var id = "j" + (++seq); if (cb) cbs[id] = cb; T.req(uri, payload ? JSON.stringify(payload) : "", id); return id; }
+  function sub(uri, cb) { var id = "s" + (++seq); cbs[id] = cb; cbs[id].keep = 1; T.sub(uri, "", id); }
+
+  function show(id) { qa(".scr").forEach(function (e) { e.classList.toggle("on", e.id === id); }); }
+  var tt;
+  function toast(t) { var e = $("toast"); e.textContent = t; e.classList.add("on"); clearTimeout(tt); tt = setTimeout(function () { e.classList.remove("on"); }, 2200); }
+  function buzz(ms) { try { T.buzz(ms || 14); } catch (e) {} }
+
+  /* ---------- conexão ---------- */
+  function status(t, err) { var e = $("status"); e.innerHTML = t || ""; e.className = err ? "err" : ""; }
+  function search() {
+    $("found").innerHTML = '<div class="empty"><span class="spin"></span>&nbsp; Procurando TVs na rede…</div>';
+    T.discover();
+  }
+  function tvRow(t, saved) {
+    return '<button class="tvi" data-ip="' + esc(t.ip) + '" data-name="' + esc(t.name || "TV LG") + '"><span class="ic"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="12" rx="2"/><path d="M8 21h8"/></svg></span><div><b>' + esc(t.name || "TV LG") + '</b><span>' + esc(t.ip) + (saved ? " · já pareada" : "") + '</span></div><span class="go"><svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></span></button>';
+  }
+  function connect(ip, name, auto) {
+    if (!/^\d{1,3}(\.\d{1,3}){3}$/.test(ip)) { status("Esse IP não parece certo. Exemplo: 192.168.0.10", true); return; }
+    S.ip = ip; S.name = name || (S.tvs[ip] && S.tvs[ip].name) || "TV LG"; S.auto = !!auto;
+    status('<span class="spin"></span>&nbsp; Conectando em ' + esc(S.name) + "…");
+    setWho("wait", "Conectando…");
+    T.connect(ip);
+  }
+  function setWho(dot, sub) {
+    $("dot").className = "dot " + (dot || ""); $("tvName").textContent = S.name || "TV LG"; $("tvSub").textContent = sub || "";
+  }
+  function banner(on, tx, btn) {
+    $("banner").classList.toggle("on", !!on);
+    if (tx) $("bannerTx").textContent = tx;
+    $("bannerBtn").textContent = btn || "Reconectar";
+  }
+
+  window.App = {
+    onFound: function (list) {
+      var h = "", seen = {};
+      (list || []).forEach(function (t) { seen[t.ip] = 1; h += tvRow(t, S.tvs[t.ip]); });
+      Object.keys(S.tvs).forEach(function (ip) { if (!seen[ip]) h += tvRow({ ip: ip, name: S.tvs[ip].name + " (última vez)" }, true); });
+      $("found").innerHTML = h || '<div class="empty">Nenhuma TV encontrada. Confira se a TV está ligada e no mesmo Wi-Fi, ou digite o IP abaixo.</div>';
+    },
+    onState: function (st, info) {
+      S.state = st;
+      if (st === "connecting") return;
+      if (st === "prompt") { show("prompt"); return; }
+      if (st === "connected") {
+        S.retry = 0; clearTimeout(S.rt);
+        S.tvs[S.ip] = { name: S.name.replace(/ \(última vez\)$/, ""), ts: Date.now() }; S.name = S.tvs[S.ip].name; ls("tvs", S.tvs); ls("last", S.ip);
+        setWho("on", "Conectado"); banner(false); show("remote"); status("");
+        afterConnect(); buzz(30);
+        return;
+      }
+      // closed / error
+      if ($("remote").classList.contains("on") || S.auto) {
+        setWho("", "Desconectado");
+        show("remote");
+        if (S.retry < 4) { S.retry++; banner(true, "Reconectando…", "Agora"); clearTimeout(S.rt); S.rt = setTimeout(function () { connect(S.ip, S.name, true); }, 1500 * S.retry); }
+        else banner(true, "A TV não responde (desligada ou fora do Wi-Fi)", T.hasMac(S.ip) ? "Ligar" : "Tentar");
+        return;
+      }
+      show("setup");
+      status(st === "error" && /recus|denied|cancel|reject/i.test(info) ? "A TV recusou o pedido. Tente de novo e escolha Aceitar." : "Não consegui falar com a TV em " + esc(S.ip) + ". Ela está ligada e no mesmo Wi-Fi?", true);
+    },
+    onMsg: function (id, m) {
+      var cb = cbs[id]; if (!cb) return;
+      if (!cb.keep) delete cbs[id];
+      cb(m && m.payload || {}, m);
+    },
+    resume: function () { if (S.ip) { S.retry = 0; connect(S.ip, S.name, true); } },
+    back: function () {
+      if (closeSheet()) return;
+      if ($("prompt").classList.contains("on")) { T.disconnect(); show("setup"); return; }
+      T.exit();
+    }
+  };
+
+  function afterConnect() {
+    sub("ssap://audio/getVolume", function (p) {
+      var v = p.volumeStatus ? p.volumeStatus.volume : p.volume, m = p.volumeStatus ? p.volumeStatus.muteStatus : p.muted;
+      if (v != null) $("vol").textContent = v;
+      S.muted = !!m; $("mute").classList.toggle("muted", S.muted);
+    });
+    sub("ssap://com.webos.applicationManager/getForegroundAppInfo", function (p) { if (p.appId != null) { S.fg = p.appId; markFg(); } });
+    sub("ssap://com.webos.service.ime/registerRemoteKeyboard", function (p) {
+      var w = p.currentWidget || {}, on = !!w.focus;
+      $("kbHint").classList.toggle("on", on && !$("sKb").classList.contains("on"));
+      if (!on && $("sKb").classList.contains("on")) {} // deixa aberto: a pessoa fecha
+    });
+    req("ssap://com.webos.applicationManager/listLaunchPoints", null, function (p) { S.apps = p.launchPoints || []; renderApps(); });
+  }
+
+  var PIN = ["com.filipe.flixtv", "netflix", "youtube.leanback.v4", "globoplay", "amazon", "com.disney.disneyplus-prod", "hbo-go-2", "max", "spotify-beehive", "com.webos.app.livetv"];
+  function renderApps() {
+    var l = S.apps.slice().filter(function (a) { return a && a.id && !/^com\.webos\.app\.(discovery|home|browser-dev|self-diagnosis|connectionwizard|softwareupdate|scheduler|tvuserguide|notificationcenter)/.test(a.id); });
+    l.sort(function (a, b) { var x = PIN.indexOf(a.id), y = PIN.indexOf(b.id); x = x < 0 ? 99 : x; y = y < 0 ? 99 : y; return x - y; });
+    $("apps").innerHTML = l.slice(0, 24).map(function (a) {
+      var ic = a.icon || a.largeIcon || "", col = a.bgColor || a.iconColor || "#2a2a36";
+      return '<button class="app" data-app="' + esc(a.id) + '"><div class="ai" style="background:' + esc(col) + '">' + (ic ? '<img src="' + esc(ic) + '" alt="" onerror="this.remove()">' : "") + "<b>" + esc((a.title || "?").charAt(0)) + '</b></div><span>' + esc(a.title || a.id) + "</span></button>";
+    }).join("");
+    qa("#apps .ai img").forEach(function (i) { i.onload = function () { var b = i.nextSibling; if (b) b.style.display = "none"; }; });
+    markFg();
+  }
+  function markFg() { qa("#apps .app").forEach(function (e) { e.classList.toggle("fg", e.getAttribute("data-app") === S.fg); }); }
+
+  /* ---------- toques ---------- */
+  function press(el) {
+    var b = el.getAttribute("data-b"), v = el.getAttribute("data-v"), c = el.getAttribute("data-c"), m = el.getAttribute("data-m");
+    if (b) T.btn(b);
+    else if (v) req(v === "up" ? "ssap://audio/volumeUp" : "ssap://audio/volumeDown");
+    else if (c) req(c === "up" ? "ssap://tv/channelUp" : "ssap://tv/channelDown");
+    else if (m) req("ssap://media.controls/" + m);
+    else return false;
+    buzz(); return true;
+  }
+  // segurar o botão repete (setas, volume, canal)
+  var hold = null;
+  function holdStop() { if (hold) { clearTimeout(hold.t); clearInterval(hold.i); hold.el.classList.remove("hit"); hold = null; } }
+  document.addEventListener("touchstart", function (e) {
+    var el = e.target.closest && e.target.closest("[data-rep]");
+    if (!el) return;
+    e.preventDefault(); holdStop();
+    el.classList.add("hit"); press(el);
+    hold = { el: el, t: setTimeout(function () { hold.i = setInterval(function () { press(el); }, 130); }, 420) };
+  }, { passive: false });
+  document.addEventListener("touchend", holdStop); document.addEventListener("touchcancel", holdStop);
+
+  document.addEventListener("click", function (e) {
+    var t = e.target.closest ? e.target : e.target.parentNode;
+    var el;
+    if ((el = t.closest("[data-rep]"))) { if (!("ontouchstart" in window)) press(el); return; }
+    if ((el = t.closest(".tvi"))) { connect(el.getAttribute("data-ip"), el.getAttribute("data-name")); return; }
+    if ((el = t.closest("[data-app]"))) { req("ssap://system.launcher/launch", { id: el.getAttribute("data-app") }); buzz(); closeSheet(); var sp = el.querySelector(".app span") || el.querySelector("span"); toast("Abrindo " + (el.classList.contains("app") ? sp.textContent : el.firstChild.textContent)); return; }
+    if ((el = t.closest("[data-mode]"))) { setMode(el.getAttribute("data-mode")); return; }
+    if ((el = t.closest("[data-k]"))) { var k = el.getAttribute("data-k"); if (k === "num") openSheet("sNum"); else if (k === "kb") openKb(); else if (k === "input") openInputs(); return; }
+    if ((el = t.closest("[data-in]"))) { req("ssap://tv/switchInput", { inputId: el.getAttribute("data-in") }); closeSheet(); buzz(); return; }
+    if ((el = t.closest("[data-b],[data-m]"))) { press(el); return; }
+  });
+
+  function setMode(m) {
+    S.mode = m; ls("mode", m);
+    qa("[data-mode]").forEach(function (b) { b.classList.toggle("on", b.getAttribute("data-mode") === m); });
+    $("pad").style.display = m === "pad" ? "" : "none";
+    $("touch").classList.toggle("on", m === "touch");
+  }
+
+  // touchpad: move o cursor da TV (como o Magic Remote)
+  (function () {
+    var tp = $("touch"), last = null, moved = 0, acc = { x: 0, y: 0 }, raf = 0, scroll = false, t0 = 0;
+    function flush() { raf = 0; if (!acc.x && !acc.y) return; if (scroll) T.scroll(0, Math.round(acc.y)); else T.move(Math.round(acc.x), Math.round(acc.y)); acc.x = acc.y = 0; }
+    tp.addEventListener("touchstart", function (e) {
+      var p = e.touches[0], r = tp.getBoundingClientRect(); last = { x: p.clientX, y: p.clientY }; moved = 0; t0 = Date.now();
+      scroll = p.clientX > r.right - 44 || e.touches.length > 1; e.preventDefault();
+    }, { passive: false });
+    tp.addEventListener("touchmove", function (e) {
+      var p = e.touches[0]; if (!last) return;
+      var dx = p.clientX - last.x, dy = p.clientY - last.y; last = { x: p.clientX, y: p.clientY };
+      moved += Math.abs(dx) + Math.abs(dy);
+      var f = scroll ? -0.6 : 1.6 + Math.min(2, Math.sqrt(dx * dx + dy * dy) / 12);   // mais rápido = vai mais longe
+      acc.x += dx * f; acc.y += dy * f;
+      if (!raf) raf = requestAnimationFrame(flush);
+      e.preventDefault();
+    }, { passive: false });
+    tp.addEventListener("touchend", function (e) {
+      if (last && moved < 10 && Date.now() - t0 < 350 && !scroll) {
+        T.click(); buzz();
+        var fx = $("fx"), r = tp.getBoundingClientRect(); fx.style.left = (last.x - r.left) + "px"; fx.style.top = (last.y - r.top) + "px"; fx.style.opacity = 1; setTimeout(function () { fx.style.opacity = 0; }, 160);
+      }
+      last = null;
+    });
+  })();
+
+  // deslizar sobre as setas também navega
+  (function () {
+    var pad = $("pad"), st = null;
+    pad.addEventListener("touchstart", function (e) { var p = e.touches[0]; st = e.target.closest("[data-rep]") ? null : { x: p.clientX, y: p.clientY }; }, { passive: true });
+    pad.addEventListener("touchend", function (e) {
+      if (!st) return; var p = e.changedTouches[0], dx = p.clientX - st.x, dy = p.clientY - st.y; st = null;
+      if (Math.abs(dx) < 40 && Math.abs(dy) < 40) return;
+      holdStop();
+      T.btn(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? "RIGHT" : "LEFT") : (dy > 0 ? "DOWN" : "UP")); buzz();
+    });
+  })();
+
+  $("mute").onclick = function () { S.muted = !S.muted; req("ssap://audio/setMute", { mute: S.muted }); $("mute").classList.toggle("muted", S.muted); buzz(); };
+
+  $("power").onclick = function () {
+    if (S.state === "connected") {
+      if (Date.now() - S.pwArm < 2500) { req("ssap://system/turnOff"); S.pwArm = 0; $("power").classList.remove("armed"); toast("Desligando a TV"); buzz(40); return; }
+      S.pwArm = Date.now(); $("power").classList.add("armed"); toast("Toque de novo para desligar");
+      setTimeout(function () { $("power").classList.remove("armed"); }, 2500);
+      return;
+    }
+    wake();
+  };
+  function wake() {
+    if (!S.ip) return;
+    if (T.wake(S.ip)) {
+      toast("Ligando a TV…"); banner(true, "Ligando a TV…", "Agora"); S.retry = 0;
+      var n = 0; (function again() { if (S.state === "connected" || n++ > 6) return; connect(S.ip, S.name, true); setTimeout(again, 3500); })();
+    } else toast("Para ligar pelo celular, ative na TV: Geral › Dispositivos › Ligar via Wi-Fi");
+  }
+  $("bannerBtn").onclick = function () { if (/Ligar/.test(this.textContent)) wake(); else { S.retry = 0; connect(S.ip, S.name, true); } };
+
+  /* ---------- folhas ---------- */
+  var cur = null;
+  function openSheet(id) { closeSheet(); cur = id; $("shade").classList.add("on"); $(id).classList.add("on"); }
+  function closeSheet() { if (!cur) return false; $(cur).classList.remove("on"); $("shade").classList.remove("on"); if (cur === "sKb") $("kb").blur(); cur = null; return true; }
+  $("shade").onclick = closeSheet;
+  // arrastar a folha para baixo fecha
+  qa(".sheet").forEach(function (s) {
+    var y0 = null;
+    s.addEventListener("touchstart", function (e) { y0 = s.scrollTop <= 0 ? e.touches[0].clientY : null; }, { passive: true });
+    s.addEventListener("touchend", function (e) { if (y0 != null && e.changedTouches[0].clientY - y0 > 80) closeSheet(); y0 = null; });
+  });
+  $("sNum").querySelector(".num").innerHTML = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "-", "0", "⌫"].map(function (n) {
+    return '<button data-b="' + (n === "-" ? "DASH" : n === "⌫" ? "BACK" : n) + '">' + n + "</button>";
+  }).join("");
+
+  function openInputs() {
+    $("inputs").innerHTML = '<div class="empty"><span class="spin"></span>&nbsp; Carregando…</div>';
+    openSheet("sInput");
+    req("ssap://tv/getExternalInputList", null, function (p) {
+      var l = p.devices || [];
+      $("inputs").innerHTML = '<button data-app="com.webos.app.livetv">TV ao vivo<span>antena / cabo</span></button>' + l.map(function (d) {
+        return '<button data-in="' + esc(d.id) + '">' + esc(d.label || d.id) + "<span>" + (d.connected ? "conectado" : "") + "</span></button>";
+      }).join("");
+    });
+  }
+
+  var kbLast = "";
+  function openKb() { $("kbHint").classList.remove("on"); openSheet("sKb"); kbLast = ""; $("kb").value = ""; setTimeout(function () { $("kb").focus(); }, 250); }
+  $("kbHint").onclick = openKb;
+  $("kb").addEventListener("input", function () {
+    var v = this.value;
+    if (v.indexOf(kbLast) === 0) { var add = v.slice(kbLast.length); if (add) req("ssap://com.webos.service.ime/insertText", { text: add, replace: 0 }); }
+    else if (kbLast.indexOf(v) === 0) req("ssap://com.webos.service.ime/deleteCharacters", { count: kbLast.length - v.length });
+    else { req("ssap://com.webos.service.ime/deleteCharacters", { count: kbLast.length }); req("ssap://com.webos.service.ime/insertText", { text: v, replace: 0 }); }
+    kbLast = v;
+  });
+  function kbSend() { req("ssap://com.webos.service.ime/sendEnterKey"); buzz(); kbLast = ""; $("kb").value = ""; closeSheet(); }
+  $("kbGo").onclick = kbSend;
+  $("kb").addEventListener("keydown", function (e) { if (e.keyCode === 13) { e.preventDefault(); kbSend(); } });
+  $("kbDel").onclick = function () { req("ssap://com.webos.service.ime/deleteCharacters", { count: 1 }); kbLast = kbLast.slice(0, -1); $("kb").value = kbLast; buzz(); };
+  $("kbClr").onclick = function () { req("ssap://com.webos.service.ime/deleteCharacters", { count: 200 }); kbLast = ""; $("kb").value = ""; buzz(); };
+
+  $("who").onclick = function () { $("sTvT").textContent = S.name + " · " + S.ip; $("tvVer").textContent = "Controle LG " + T.version(); openSheet("sTv"); };
+  $("tvSwitch").onclick = function () { closeSheet(); T.disconnect(); S.auto = false; S.state = ""; show("setup"); status(""); search(); };
+  $("tvForget").onclick = function () { closeSheet(); T.forget(S.ip); delete S.tvs[S.ip]; ls("tvs", S.tvs); T.disconnect(); S.auto = false; S.state = ""; show("setup"); status("TV esquecida."); search(); };
+  $("tvOff").onclick = function () { closeSheet(); req("ssap://system/turnOff"); toast("Desligando a TV"); };
+  $("cancelPrompt").onclick = function () { T.disconnect(); S.state = ""; show("setup"); status(""); };
+  $("again").onclick = search;
+  $("ipGo").onclick = function () { connect($("ipIn").value.trim(), "TV LG"); };
+  $("ipIn").addEventListener("keydown", function (e) { if (e.keyCode === 13) $("ipGo").click(); });
+
+  /* ---------- início ---------- */
+  setMode(S.mode);
+  var last = ls("last") || T.lastIp();
+  if (last && S.tvs[last]) { S.name = S.tvs[last].name; show("remote"); connect(last, S.name, true); }
+  else { show("setup"); search(); }
+})();
+</script>
+</body>
+</html>
