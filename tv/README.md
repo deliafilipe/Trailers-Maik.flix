@@ -13,13 +13,10 @@ Um único código (`src/`) gera as duas versões.
 ## Publicar uma versão nova
 
 1. Mude `"version"` em `src/appinfo.json` (ex.: `1.17.0`) e escreva as novidades em `NOTAS.md`.
-2. Envie as mudanças e uma tag com a mesma versão:
-   ```
-   git tag tv-1.17.0
-   git push origin main tv-1.17.0
-   ```
-3. O GitHub Actions (`.github/workflows/tv-release.yml`) gera os pacotes e cria a release `tv-1.17.0` com eles e os SHA-256.
-4. Atualize `app/update.json` (`tv` e `samsung`) com os links e os SHA-256 da release. As TVs avisam sozinhas que há versão nova.
+2. Envie para o `main`. O GitHub Actions (`.github/workflows/tv-release.yml`) gera os pacotes e, como a versão ainda não tem release, cria sozinho a tag e a release `tv-1.17.0` com os arquivos e os SHA-256.
+3. Atualize `app/update.json` (`tv` e `samsung`) com os links e os SHA-256 da release. As TVs avisam sozinhas que há versão nova.
+
+Envios que não mudam a versão só geram os pacotes (ficam em Actions, na execução, para baixar e testar).
 
 ## Gerar no próprio computador
 

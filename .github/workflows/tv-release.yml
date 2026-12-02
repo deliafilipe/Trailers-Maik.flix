@@ -1,15 +1,22 @@
-# Gera os pacotes das TVs (LG .ipk e Samsung .wgt/projeto) a partir de tv/
-# e publica uma release quando uma tag tv-X.Y.Z é enviada.
-# Rodar à mão (Actions > Publicar TV > Run workflow) só gera os pacotes, sem release.
+# Gera os pacotes das TVs (LG .ipk e Samsung .wgt/projeto) a partir de tv/.
+# Quando a versão em tv/src/appinfo.json ainda não tem release, cria a release tv-X.Y.Z
+# (com a tag) automaticamente. Rodar à mão (Actions > Publicar TV > Run workflow) faz o mesmo.
 name: Publicar TV
 
 on:
   push:
-    tags: ["tv-*"]
+    branches: [main]
+    paths:
+      - "tv/**"
+      - ".github/workflows/tv-release.yml"
   workflow_dispatch:
 
 permissions:
   contents: write
+
+concurrency:
+  group: tv-release
+  cancel-in-progress: false
 
 jobs:
   build:
@@ -31,27 +38,29 @@ jobs:
           python3 tv/build.py out
           cd out && sha256sum *.ipk *.wgt *_projeto.zip | tee SHA256SUMS.txt
 
-      - name: Conferir se a tag bate com a versão
-        if: startsWith(github.ref, 'refs/tags/')
-        run: |
-          V=$(python3 -c "import json;print(json.load(open('tv/src/appinfo.json'))['version'])")
-          if [ "$GITHUB_REF_NAME" != "tv-$V" ]; then echo "A tag $GITHUB_REF_NAME não bate com a versão $V do appinfo.json"; exit 1; fi
-
-      - name: Criar release
-        if: startsWith(github.ref, 'refs/tags/')
+      - name: Ver se esta versão já tem release
+        id: ver
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          V=${GITHUB_REF_NAME#tv-}
-          { cat tv/NOTAS.md; echo; echo '```'; cat out/SHA256SUMS.txt; echo '```'; } > notas.md
-          gh release create "$GITHUB_REF_NAME" --title "Maik.Flix TV $V" --notes-file notas.md \
+          V=$(python3 -c "import json;print(json.load(open('tv/src/appinfo.json'))['version'])")
+          echo "v=$V" >> "$GITHUB_OUTPUT"
+          if gh release view "tv-$V" >/dev/null 2>&1; then echo "existe=1" >> "$GITHUB_OUTPUT"; echo "A release tv-$V já existe: nada a publicar."; else echo "existe=0" >> "$GITHUB_OUTPUT"; fi
+
+      - name: Criar release
+        if: steps.ver.outputs.existe == '0'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          V=${{ steps.ver.outputs.v }}
+          { cat tv/NOTAS.md; echo; echo 'SHA-256:'; echo '```'; cat out/SHA256SUMS.txt; echo '```'; } > notas.md
+          gh release create "tv-$V" --target "$GITHUB_SHA" --title "Maik.Flix TV $V" --notes-file notas.md \
             out/*.ipk out/*.wgt out/*_projeto.zip out/SHA256SUMS.txt
 
-      - name: Guardar pacotes (execução manual)
-        if: ${{ !startsWith(github.ref, 'refs/tags/') }}
+      - name: Guardar pacotes desta execução
         uses: actions/upload-artifact@v4
         with:
-          name: pacotes-tv
+          name: pacotes-tv-${{ steps.ver.outputs.v }}
           path: |
             out/*.ipk
             out/*.wgt
