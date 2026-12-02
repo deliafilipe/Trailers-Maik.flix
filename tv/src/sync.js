@@ -69,7 +69,16 @@
     if (e.genre) o.g = String(e.genre).slice(0, 60);
     return o;
   }
-  var COMPACT = { live: cLive, movie: cMovie, series: cSeries };
+  function qualOf(raw) {
+    var t = norm(raw), q = "";
+    if (/\b(dub|dublad[oa]s?|dublagem)\b/.test(t)) q += "D";
+    if (/\b(leg|legendad[oa]s?)\b/.test(t)) q += "L";
+    if (/\bdual\b/.test(t)) q += "2";
+    if (/\b(4k|uhd|2160p?)\b/.test(t)) q += "4";
+    return q;
+  }
+  function withQ(f) { return function (e) { var o = f(e), q = qualOf(e.name); if (q) o.q = q; return o; }; }
+  var COMPACT = { live: cLive, movie: withQ(cMovie), series: withQ(cSeries) };
 
   function get(url, timeout, cb) {
     var x = new XMLHttpRequest(), done = false;
@@ -172,7 +181,8 @@
             sers[sk].eps.push([p.s || 1, p.e || 0, url, cur.name]);
             if (!sers[sk].l && cur.logo) sers[sk].l = cur.logo;
           } else if (isFile || /filmes?|movies?|vod/.test(g)) {
-            var t = titleYear(cur.name), mo = { n: t.title, u: url };
+            var t = titleYear(cur.name), mo = { n: t.title, u: url }, mq = qualOf(cur.name + " " + (cur.group || ""));
+            if (mq) mo.q = mq;
             if (cur.logo) mo.l = cur.logo; if (t.year) mo.y = t.year;
             add("movie", cur.group || "Filmes", mo);
           } else {

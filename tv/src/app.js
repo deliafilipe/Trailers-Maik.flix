@@ -247,11 +247,37 @@
      Catálogo: índice de categorias (pequeno, sempre em memória)
      CAT = { v, src, ts, cats:{live:[{id,name,n,ts}],...}, recent:{movie:[{c,o}],series:[...]} }
      --------------------------------------------------------- */
-  var CAT = null, CATNAME = {}, catSaveT = null;
+  var CAT = null, CATNAME = {}, CATQ = {}, catSaveT = null;
+  // versões que vêm no nome (ou na categoria): D = dublado, L = legendado, 2 = dual áudio, 4 = 4K
+  function qualOf(raw) {
+    var t = norm(raw), q = "";
+    if (/\b(dub|dublad[oa]s?|dublagem)\b/.test(t)) q += "D";
+    if (/\b(leg|legendad[oa]s?)\b/.test(t)) q += "L";
+    if (/\bdual\b/.test(t)) q += "2";
+    if (/\b(4k|uhd|2160p?)\b/.test(t)) q += "4";
+    return q;
+  }
+  function qTags(it) {
+    var q = (it && it.q) || "", l = [];
+    if (q.indexOf("4") >= 0) l.push(["4K", "k4"]);
+    if (q.indexOf("2") >= 0) l.push(["DUAL", ""]);
+    else { if (q.indexOf("D") >= 0) l.push(["DUB", ""]); if (q.indexOf("L") >= 0) l.push(["LEG", ""]); }
+    return l;
+  }
+  function qBadges(it) {
+    var l = qTags(it); if (!l.length) return "";
+    return '<div class="qbs">' + l.map(function (x) { return '<span class="qb' + (x[1] ? " " + x[1] : "") + '">' + x[0] + "</span>"; }).join("") + "</div>";
+  }
+  function qNames(it) {
+    var q = (it && it.q) || "", l = [];
+    if (q.indexOf("D") >= 0) l.push("Dublado"); if (q.indexOf("L") >= 0) l.push("Legendado");
+    if (q.indexOf("2") >= 0) l.push("Dual áudio"); if (q.indexOf("4") >= 0) l.push("4K");
+    return l;
+  }
   function emptyCatalog() { return { v: 2, src: srcId(), ts: 0, cats: { live: [], movie: [], series: [] }, recent: { movie: [], series: [] } }; }
   function indexCatNames() {
-    CATNAME = {};
-    TYPES.forEach(function (t) { (CAT.cats[t] || []).forEach(function (c) { CATNAME[t + ":" + c.id] = c.name; }); });
+    CATNAME = {}; CATQ = {};
+    TYPES.forEach(function (t) { (CAT.cats[t] || []).forEach(function (c) { CATNAME[t + ":" + c.id] = c.name; var q = qualOf(c.name); if (q) CATQ[t + ":" + c.id] = q; }); });
   }
   function catEntry(t, id) {
     var l = CAT.cats[t] || [];
@@ -266,7 +292,7 @@
 
   // transforma o registro compacto num item usado pela interface
   function mk(t, c, o) {
-    var it = { type: t, cat: c, _o: o, name: o.n || "", logo: o.l || "", group: CATNAME[t + ":" + c] || "" };
+    var it = { type: t, cat: c, _o: o, name: o.n || "", logo: o.l || "", group: CATNAME[t + ":" + c] || "", q: (o.q || "") + (CATQ[t + ":" + c] || "") };
     if (t === "live") {
       it.num = o.h || ""; it.epgId = o.e || ""; it.sid = o.i;
       it.url = o.u || xtUrl("live", o.i, "m3u8");
@@ -914,15 +940,51 @@
     H.offs = secs().map(function (s) { var r = o; o += LAY[s.layout].rowH; return r; });
   }
   function rowsBase() { return hasHero() && H.zone !== "rows" ? 796 : 580; }
+  // "Boa noite, Maik" + o que faz sentido agora (só na aba Início)
+  var GR = { key: "", t: 0 };
+  function greetLine() {
+    for (var i = 0; i < RECENT.length; i++) {
+      var e = RECENT[i], c = CONT[e.k];
+      if (!c || !e.s) continue;
+      var it = unsnap(e.s); if (!it) continue;
+      if (e.s.t === "series") {
+        var eps = it.episodes || EPCACHE[it.key], m = /T(\d+) E(\d+)/.exec(e.l || ""), left = -1;
+        if (eps && m) { var at = -1; eps.forEach(function (x, j) { if (x.season === +m[1] && x.episode === +m[2]) at = j; }); if (at >= 0) left = eps.length - at - (c.done ? 1 : 0); }
+        if (left === 1) return "Falta 1 episódio para terminar <b>" + esc(it.name) + "</b>";
+        if (left > 1 && left <= 4) return "Faltam " + left + " episódios para terminar <b>" + esc(it.name) + "</b>";
+        if (c.done) return "Próximo episódio de <b>" + esc(it.name) + "</b> está esperando você";
+        return "Continue <b>" + esc(it.name) + "</b>" + (c.sub ? " · " + esc(c.sub) : "");
+      }
+      return "Termine <b>" + esc(it.name) + "</b> · " + esc(c.sub || "");
+    }
+    var ne = Object.keys(NEWEP)[0];
+    if (ne && FAV[ne]) { var nx = unsnap(FAV[ne].s); if (nx) return "Saiu episódio novo de <b>" + esc(nx.name) + "</b>"; }
+    if (natalSeason() && COLL.rows && COLL.rows.some(function (r) { return r.g === "natal"; })) return "Clima de Natal: veja o <b>Especial de Natal</b>";
+    var h = new Date().getHours();
+    return h >= 18 || h < 5 ? "Que tal um filme hoje à noite?" : h < 12 ? "Comece o dia com uma série leve" : "Uma pausa para um episódio?";
+  }
+  function renderGreet() {
+    var el = $("greet"); if (!el) return;
+    var p = page(), show = !!(p && p.id === "home" && screen === "home");
+    el.style.display = show ? "" : "none";
+    if (!show) return;
+    var h = new Date().getHours(), hi = (h >= 5 && h < 12 ? "Bom dia" : h >= 12 && h < 18 ? "Boa tarde" : "Boa noite") + ", " + PROF.name;
+    var key = hi + "|" + (RECENT[0] && RECENT[0].ts) + "|" + Math.floor(Date.now() / 600000);
+    if (key === GR.key) return;
+    GR.key = key;
+    $("greetHi").textContent = hi;
+    $("greetSub").innerHTML = greetLine();
+  }
   function setPage(i) { if (S.mood && PAGES[i] && PAGES[i].id !== "search") S.mood = null; H.pageIdx = i; H.row = 0; H.cols = []; H.heroIdx = 0; H.heroBtn = 0; fullRender(); }
   function fullRender() {
     clearRows(); computeOffsets(); renderNav(); applyHomeClass();
     if (page().id === "search") { previewStop(); renderSearch(true); buildIndex(function () {}); }   // índice pronto quando a 1ª letra chegar
     else { renderHero(); renderRows(); updateInfo(true); }
+    renderGreet();
     emptyCheck(); heroTick();
   }
   function refreshHome() {
-    applyHomeClass(); renderNav(); renderHeroBtns(); renderRows();
+    applyHomeClass(); renderNav(); renderHeroBtns(); renderRows(); renderGreet();
     if (H.zone !== "rows" && hasHero()) previewSchedule(page().featured[H.heroIdx], $("heroBg"));
     else updateInfo(true);
     heroTick();
@@ -961,6 +1023,7 @@
       if (ext) p.push(ext.indexOf('class="mc') >= 0 ? ext : c(esc(ext), "left"));
       var g = genreNames(it) || it.group; if (g) p.push(c(esc(g).replace(/, /g, " · ")));
       if (it.rating) p.push(c("★ " + Number(it.rating).toFixed(1), "star"));
+      qNames(it).forEach(function (n) { p.push(c(n, "q")); });
     }
     return p.join("");
   }
@@ -1451,6 +1514,7 @@
     if (it.logo) h += '<img decoding="async" class="cimg" src="' + esc(it.logo) + '">';
     if (NEWEP[it.key]) h += '<div class="tag">NOVO EP.</div>';
     else if (it.isNew) h += '<div class="tag">NOVO</div>';
+    h += qBadges(it);
     var pf = it.type === "movie" ? movieProg(it) : (CONT[it.key] && CONT[it.key].p) || 0;
     if (pf) h += progBar(pf);
     return h;
@@ -2017,35 +2081,37 @@
     if (SG.open) closeSeasonGrid();
     metaSync(it);
     D.it = it; D.zone = "btn"; D.btn = 0; D.col = 0; D.list = []; D.seasons = []; D.mode = ""; D.loading = false;
+    D.tab = it.type === "series" ? "eps" : "sim"; D.simList = null; D.epList = null; D.simCol = 0; D.epCol = 0; D.simBusy = false; D.epErr = false;
     renderDetailInfo(); renderDetailBtns(); renderDetailLower(true);
     show("detail");
     previewSchedule(it, $("dBg"));
     D.trailer = null; D.det = null; renderDetailExtra();
     tmVideo(it).then(function (k) { if (D.it === it && k) { D.trailer = k; renderDetailBtns(); } });
     D.next = null; D.simTitle = "";
+    D.detDone = false;
     tmDetails(it).then(function (d) {
-      if (D.it !== it || !d) return;
+      if (D.it !== it) return;
+      D.detDone = true;
+      if (!d) { if (D.tab === "info") renderDetailLower(false); return; }
       D.det = d; renderDetailInfo();
+      if (D.tab === "info") renderDetailLower(false);
       if (d.col) sagaFor(d.col).then(function (sg) {             // filme de uma saga: mostra a saga em ordem
         if (D.it !== it || !sg || sg.items.length < 2) return;
-        D.mode = "sim"; D.list = sg.items; D.simTitle = "Saga · " + sg.name;
-        D.col = 0; sg.items.forEach(function (x, i) { if (x.key === it.key) D.col = i; });
-        renderDetailLower(true);
+        var at = 0; sg.items.forEach(function (x, i) { if (x.key === it.key) at = i; });
+        setSim(sg.items, "Saga · " + sg.name, at);
       });
     });
     if (it.type === "series") tmNext(it).then(function (n) { if (D.it === it && n && n.d) { D.next = n; if (!D.det) D.det = { cast: [], crew: "" }; renderDetailExtra(); } });
     ensureMeta(it);
     if (it.type === "series") {
-      D.loading = true; renderDetailBtns();
-      $("dRowTitle").innerHTML = "Carregando episódios…";
+      D.loading = true; renderDetailBtns(); renderDetailLower(true);
       loadEpisodes(it).then(function () {
         if (D.it !== it) return;
         D.loading = false; setupSeasons(); renderDetailInfo(); renderDetailBtns(); renderDetailLower(true);
         ackNewEps(it);
       }, function () {
         if (D.it !== it) return;
-        D.loading = false; renderDetailBtns();
-        $("dRowTitle").innerHTML = "Não foi possível carregar os episódios";
+        D.loading = false; D.epErr = true; renderDetailBtns(); renderDetailLower(true);
       });
     } else {
       D.mode = "sim";
@@ -2054,27 +2120,70 @@
         var pos = -1;
         for (var i = 0; i < items.length; i++) if (items[i].key === it.key) { pos = i; break; }
         var start = Math.max(0, pos - 10);
-        D.list = items.slice(start, start + 31).filter(function (x) { return x.key !== it.key; }).slice(0, 30);
-        renderDetailLower(true);
+        setSim(items.slice(start, start + 31).filter(function (x) { return x.key !== it.key; }).slice(0, 30), "", 0);
       });
       recsFor(it, 24, true).then(function (l) {                // sem saga: títulos semelhantes (TMDB) do seu catálogo
-        if (D.it !== it || D.mode !== "sim" || D.zone === "track" || (D.simTitle && D.simTitle.indexOf("Saga") === 0) || l.length < 3) return;
-        D.list = l; D.simTitle = "Títulos semelhantes"; D.col = 0;
-        renderDetailLower(true);
+        if (D.it !== it || (D.tab === "sim" && D.zone === "track") || (D.simTitle && D.simTitle.indexOf("Saga") === 0) || l.length < 3) return;
+        setSim(l, "Títulos semelhantes", 0);
       }, function () {});
     }
   }
-  function toggleSeriesSim() {
-    var it = D.it;
-    if (D.mode === "sim") { D.mode = "eps"; D.simTitle = ""; selectSeason(); renderDetailBtns(); renderDetailLower(true); return; }
-    D.mode = "sim"; D.list = []; D.col = 0; D.simTitle = "Séries semelhantes";
-    renderDetailBtns(); renderDetailLower(true);
-    $("dRowTitle").innerHTML = "Procurando séries semelhantes…";
+  // lista da aba "Semelhantes"/"Saga"; só aparece na trilha se essa aba estiver aberta
+  function setSim(list, title, at) {
+    D.simList = list; D.simTitle = title; D.simCol = at || 0;
+    if (D.tab === "sim") { D.mode = "sim"; D.list = list; D.col = D.simCol; }
+    renderDetailLower(true);
+  }
+  function loadSeriesSim() {
+    var it = D.it; D.simBusy = true;
     recsFor(it, 24, true).then(function (l) {
-      if (D.it !== it || D.mode !== "sim") return;
-      D.list = l; renderDetailLower(true);
-      if (!l.length) $("dRowTitle").innerHTML = "Nenhuma série semelhante no seu catálogo";
-    }, function () { if (D.it === it && D.mode === "sim") $("dRowTitle").innerHTML = "Não consegui buscar séries semelhantes agora"; });
+      if (D.it !== it) return;
+      D.simBusy = false; setSim(l, "Séries semelhantes", 0);
+    }, function () { if (D.it === it) { D.simBusy = false; setSim([], "Séries semelhantes", 0); } });
+  }
+  function detailTabs() {
+    var it = D.it, t = [];
+    if (it.type === "series") t.push(["eps", "Episódios"]);
+    var st = D.simTitle || "";
+    t.push(["sim", it.type === "series" ? "Semelhantes" : st.indexOf("Saga") === 0 ? "Saga" : st ? "Semelhantes" : "Mais da categoria"]);
+    t.push(["info", "Detalhes"]);
+    return t;
+  }
+  function setTab(id) {
+    if (D.tab === id) return;
+    if (D.tab === "eps") D.epCol = D.col; else if (D.tab === "sim") D.simCol = D.col;
+    D.tab = id;
+    if (id === "eps") { D.mode = "eps"; D.list = D.epList || []; D.col = Math.min(D.epCol || 0, Math.max(0, D.list.length - 1)); }
+    else if (id === "sim") {
+      D.mode = "sim"; D.list = D.simList || []; D.col = Math.min(D.simCol || 0, Math.max(0, D.list.length - 1));
+      if (D.it.type === "series" && !D.simList && !D.simBusy) loadSeriesSim();
+    } else { D.mode = "info"; D.list = []; D.col = 0; }
+  }
+  function fmtDateBR(iso) {
+    var m = String(iso || "").match(/(\d{4})-(\d{2})-(\d{2})/);
+    return m ? parseInt(m[3], 10) + " de " + MESES[parseInt(m[2], 10) - 1] + " de " + m[1] : "";
+  }
+  function renderInfoTab() {
+    var it = D.it, d = D.det, rows = [];
+    function row(k, v) { if (v) rows.push('<div class="ifR"><b>' + k + "</b><span>" + v + "</span></div>"); }
+    row(it.type === "series" ? "Criação" : "Direção", d && d.crew ? esc(d.crew) : "");
+    row("Gêneros", esc((d && d.genres && d.genres.length ? d.genres.join(", ") : genreNames(it)) || ""));
+    row("Lançamento", d && d.date ? fmtDateBR(d.date) : (it.year ? String(it.year) : ""));
+    if (it.type === "series") {
+      var ne = (it.episodes || []).length;
+      row("Temporadas", D.seasons.length ? D.seasons.length + (ne ? " · " + ne + " episódios na sua lista" : "") : (d && d.nS ? String(d.nS) : ""));
+    } else row("Duração", d && d.rt ? (d.rt >= 60 ? Math.floor(d.rt / 60) + "h " + pad2(d.rt % 60) + "min" : d.rt + " min") : "");
+    row("Classificação", d && d.cert ? certChip(d.cert) : "");
+    row("Título original", d && d.orig && norm(d.orig) !== norm(it.name) ? esc(d.orig) : "");
+    row(it.type === "series" ? "Canal" : "Produção", d && d.studio ? esc(d.studio) : "");
+    row("Nota", it.rating ? "★ " + Number(it.rating).toFixed(1) : "");
+    row("Versões", esc(qNames(it).join(" · ")));
+    row("Na sua lista", esc(it.group || ""));
+    var cast = d ? (d.castC || (d.cast || []).map(function (n) { return [n, ""]; })) : [];
+    var ch = cast.slice(0, 12).map(function (c) { return '<div class="ifC"><b>' + esc(c[0]) + "</b>" + (c[1] ? "<span>" + esc(c[1]) + "</span>" : "") + "</div>"; }).join("");
+    var empty = !hasTmdb() || d || D.detDone ? "Sem informação de elenco" : "Carregando…";
+    $("dInfoTab").innerHTML = '<div class="ifCol"><div class="ifH">Elenco</div>' + (ch ? '<div class="ifCast">' + ch + "</div>" : '<div class="ifEmpty">' + empty + "</div>") +
+      '</div><div class="ifCol r"><div class="ifH">Sobre</div>' + rows.join("") + "</div>";
   }
   function setupSeasons() {
     var it = D.it, eps = it.episodes || [], seen = {};
@@ -2083,13 +2192,15 @@
     var nx = nextEpisode(it), season = nx ? nx.ep.season : D.seasons[0];
     D.sIdx = D.sFocus = D.curIdx = Math.max(0, D.seasons.indexOf(season));
     D.sOff = 0; D.done = null;
+    var other = D.tab !== "eps", sv = { mode: D.mode, list: D.list, col: D.col };
     D.mode = "eps";
     selectSeason();
     if (nx) D.col = Math.max(0, D.list.indexOf(nx.ep));
+    if (other) { D.epCol = D.col; D.mode = sv.mode; D.list = sv.list; D.col = sv.col; }
   }
   function selectSeason() {
     var sn = D.seasons[D.sIdx];
-    D.list = (D.it.episodes || []).filter(function (e) { return e.season === sn; });
+    D.list = D.epList = (D.it.episodes || []).filter(function (e) { return e.season === sn; });
     D.col = 0;
   }
   /* ----- temporadas: até 8 em pílulas; acima disso, botão + grade ----- */
@@ -2178,12 +2289,18 @@
   function tmDetails(it) {
     return tmIdOf(it).then(function (id) {
       if (!id) return null;
-      var tv = it.type === "series", k = "det:" + (tv ? "tv:" : "mv:") + id;
+      var tv = it.type === "series", k = "det2:" + (tv ? "tv:" : "mv:") + id;
       return dbGet("tm", k).then(function (c) {
         if (c && Date.now() - c.ts < 14 * 86400000) return c.d;
         return tmGet((tv ? "/tv/" : "/movie/") + id, { append_to_response: tv ? "aggregate_credits,content_ratings" : "credits,release_dates" }).then(function (r) {
           var cred = tv ? r.aggregate_credits : r.credits, d = { cast: [], crew: "", cert: "", rt: 0 };
           d.cast = ((cred && cred.cast) || []).slice(0, 6).map(function (c) { return c.name; });
+          d.castC = ((cred && cred.cast) || []).slice(0, 12).map(function (c) { return [c.name, c.character || (c.roles && c.roles[0] && c.roles[0].character) || ""]; });
+          d.genres = (r.genres || []).map(function (g) { return g.name; }).slice(0, 4);
+          d.date = (tv ? r.first_air_date : r.release_date) || "";
+          d.orig = (tv ? r.original_name : r.original_title) || "";
+          d.studio = ((tv ? r.networks : r.production_companies) || []).slice(0, 2).map(function (x) { return x.name; }).join(", ");
+          if (tv) d.nS = r.number_of_seasons || 0;
           if (tv) {
             d.crew = (r.created_by || []).slice(0, 2).map(function (c) { return c.name; }).join(", ");
             ((r.content_ratings && r.content_ratings.results) || []).forEach(function (x) { if (x.iso_3166_1 === "BR" && x.rating) d.cert = x.rating; });
@@ -2243,7 +2360,6 @@
     b.push({ label: fav ? "Na Minha Lista" : "Minha Lista", icon: fav ? ICO.check : ICO.plus, sub: true, act: function () { toggleFav(it); } });
     b.push({ label: "", icon: ICO.up, sub: true, cls: "ico" + (rv > 0 ? " up" : ""), act: function () { rateItem(it, 1); } });
     b.push({ label: "", icon: ICO.down, sub: true, cls: "ico" + (rv < 0 ? " down" : ""), act: function () { rateItem(it, -1); } });
-    if (it.type === "series" && !D.loading) b.push({ label: D.mode === "sim" ? "Episódios" : "Semelhantes", icon: D.mode === "sim" ? ICO.film : ICO.grid, sub: true, act: toggleSeriesSim });
     if (D.trailer) { var tk = D.trailer; b.push({ label: "Trailer", icon: ICO.film, sub: true, act: function () { previewStop(); launchYouTube(tk); } }); }
     if (BAD[it.key] && BAD[it.key].n >= 2) b.push({ label: "Mostrar de novo", icon: ICO.restart, sub: true, act: function () { clearBad(it); toast("Voltou para a lista"); renderDetailBtns(); } });
     D.btns = b;
@@ -2257,7 +2373,7 @@
   }
   function renderDetailLower(rebuild) {
     var sh = "", many = manySeasons();
-    if (D.mode === "eps" && D.seasons.length > 1) {
+    if (D.tab === "eps" && D.mode === "eps" && D.seasons.length > 1) {
       if (many) {
         sh = '<div data-ds="-1" class="pill sbtn' + (D.zone === "season" ? " focus" : " sel") + '">Temporada ' + esc(D.seasons[D.sIdx]) + ' &#9662;<small>de ' + D.seasons.length + "</small></div>";
         if (D.zone === "season") sh += '<div class="sHint"><b>&#9664;</b><b>&#9654;</b><i>troca 1 a 1</i><b>CH+</b><b>CH&#8722;</b><i>pula de 5 em 5</i><b>OK</b><i>ver todas</i></div>';
@@ -2265,11 +2381,20 @@
     }
     $("dSeasons").innerHTML = sh;
     if (sh && !many) fitSeasonPills();
-    if (!D.loading) {
-      if (D.mode === "eps") $("dRowTitle").innerHTML = "Episódios<em>" + (D.seasons.length ? "Temporada " + D.seasons[D.sIdx] + " · " : "") + D.list.length + (D.list.length === 1 ? " episódio" : " episódios") + "</em>";
-      else if (D.mode === "sim" && D.simTitle) $("dRowTitle").innerHTML = esc(D.simTitle) + "<em>" + D.list.length + (D.simTitle.indexOf("Saga") === 0 ? " filmes" : " títulos") + " no seu catálogo</em>";
-      else if (D.mode === "sim") $("dRowTitle").innerHTML = D.list.length ? "Mais em <em style=\"margin-left:0;color:#e8e8e8;font-size:26px;font-weight:700\">" + esc(D.it.group || "") + "</em>" : "";
+    // abas
+    var tl = detailTabs(), th = "", n = D.list.length, sub = "";
+    tl.forEach(function (x, i) { th += '<span data-dt="' + i + '" class="dTab' + (x[0] === D.tab ? " on" : "") + (D.zone === "tabs" && x[0] === D.tab ? " focus" : "") + '">' + esc(x[1]) + "</span>"; });
+    if (D.tab === "eps") sub = D.loading ? "carregando…" : D.epErr ? "não foi possível carregar os episódios" : (D.seasons.length ? "Temporada " + D.seasons[D.sIdx] + " · " : "") + n + (n === 1 ? " episódio" : " episódios");
+    else if (D.tab === "sim") {
+      var st = D.simTitle || "";
+      sub = st.indexOf("Saga") === 0 ? st.replace(/^Saga · /, "") + " · " + n + " filmes no seu catálogo"
+        : D.simBusy || D.simList === null ? "procurando…" : n ? n + " títulos no seu catálogo" : "nenhum título parecido no seu catálogo";
     }
+    $("dRowTitle").innerHTML = '<div class="dTabs">' + th + "</div>" + (sub ? "<em>" + esc(sub) + "</em>" : "");
+    var info = D.tab === "info";
+    $("dTrackVp").style.display = info ? "none" : "";
+    $("dInfoTab").style.display = info ? "block" : "none";
+    if (info) { renderInfoTab(); return; }
     renderDetailTrack(rebuild);
   }
   function renderDetailTrack(rebuild) {
@@ -2307,13 +2432,23 @@
   function detailKey(k) {
     if (SG.open) { sgKey(k); return; }
     if (isBack(k)) { if (D.stack.length) openDetail(D.stack.pop(), false); else showHome(); return; }
-    var hasSeasons = D.mode === "eps" && D.seasons.length > 1, rebuild = false;
+    var hasSeasons = D.tab === "eps" && D.mode === "eps" && D.seasons.length > 1, rebuild = false;
     if (k === KEY.YELLOW) { toggleFav(D.it); return; }
     if (D.zone === "btn") {
       if (k === KEY.LEFT && D.btn > 0) D.btn--;
       else if (k === KEY.RIGHT && D.btn < D.btns.length - 1) D.btn++;
-      else if (k === KEY.DOWN) { if (hasSeasons) { D.zone = "season"; D.sFocus = D.sIdx; } else if (D.list.length) D.zone = "track"; }
+      else if (k === KEY.DOWN) D.zone = "tabs";
       else if (k === KEY.OK) { var b = D.btns[D.btn]; if (b && b.act) b.act(); return; }
+    } else if (D.zone === "tabs") {
+      var tl = detailTabs(), ti = 0;
+      tl.forEach(function (x, i) { if (x[0] === D.tab) ti = i; });
+      if (k === KEY.LEFT && ti > 0) { setTab(tl[ti - 1][0]); rebuild = true; }
+      else if (k === KEY.RIGHT && ti < tl.length - 1) { setTab(tl[ti + 1][0]); rebuild = true; }
+      else if (k === KEY.UP) D.zone = "btn";
+      else if (k === KEY.DOWN || k === KEY.OK) {
+        hasSeasons = D.tab === "eps" && D.seasons.length > 1;
+        if (hasSeasons) { D.zone = "season"; D.sFocus = D.sIdx; } else if (D.list.length) D.zone = "track";
+      }
     } else if (D.zone === "season") {
       var step = k === KEY.RIGHT ? 1 : k === KEY.LEFT ? -1 : manySeasons() && isChUp(k) ? 5 : manySeasons() && isChDn(k) ? -5 : 0;
       if (step) {
@@ -2321,12 +2456,12 @@
         if (ni !== D.sFocus) { D.sFocus = D.sIdx = ni; selectSeason(); rebuild = true; }
       }
       else if (k === KEY.OK && manySeasons()) { openSeasonGrid(); return; }
-      else if (k === KEY.UP) D.zone = "btn";
+      else if (k === KEY.UP) D.zone = "tabs";
       else if ((k === KEY.DOWN || k === KEY.OK) && D.list.length) D.zone = "track";
     } else {
       if (k === KEY.LEFT && D.col > 0) D.col--;
       else if (k === KEY.RIGHT && D.col < D.list.length - 1) D.col++;
-      else if (k === KEY.UP) { D.zone = hasSeasons ? "season" : "btn"; D.sFocus = D.sIdx; }
+      else if (k === KEY.UP) { D.zone = hasSeasons ? "season" : "tabs"; D.sFocus = D.sIdx; }
       else if (k === KEY.OK) {
         var x = D.list[D.col];
         if (D.mode === "eps") { var pr = getProg(x.url); playEpisode(D.it, x, pr && pr.d && pr.t / pr.d < 0.92 ? pr.t : 0, "detail"); }
@@ -4335,7 +4470,7 @@
      ativa, a rodinha sobe/desce as fileiras.
      --------------------------------------------------------- */
   var PTR = { vis: false, move: 0, wheel: 0 };
-  var PTR_ATTRS = ["data-nav", "data-hb", "data-r", "data-db", "data-ds", "data-sg", "data-dc", "data-sk", "data-sr", "data-dl", "data-nu", "data-pp", "data-sp", "data-cl", "data-pf", "data-pk", "data-po", "data-sk2", "data-ac", "data-pa", "data-ob", "data-oc", "data-opp"];
+  var PTR_ATTRS = ["data-nav", "data-hb", "data-r", "data-db", "data-ds", "data-sg", "data-dc", "data-sk", "data-sr", "data-dl", "data-nu", "data-pp", "data-sp", "data-cl", "data-pf", "data-pk", "data-po", "data-sk2", "data-ac", "data-pa", "data-ob", "data-oc", "data-opp", "data-dt"];
   function ptrSetVis(v) { if (PTR.vis === v) return; PTR.vis = v; if (v) document.body.classList.add("ptr"); else document.body.classList.remove("ptr"); }
   function ptrFind(t) {
     while (t && t.nodeType === 1) {
@@ -4356,6 +4491,7 @@
     } else if (screen === "detail") {
       if (a === "data-sg" && SG.open) { if (SG.f !== v) { SG.f = v; renderSeasonGrid(); } }
       else if (SG.open) {}
+      else if (a === "data-dt") { var tt = detailTabs()[v]; if (tt && (D.zone !== "tabs" || D.tab !== tt[0])) { D.zone = "tabs"; setTab(tt[0]); renderDetailBtns(); renderDetailLower(true); } }
       else if (a === "data-db" && (D.zone !== "btn" || D.btn !== v)) { D.zone = "btn"; D.btn = v; renderDetailBtns(); renderDetailLower(false); }
     } else if (screen === "player") {
       if (a === "data-nu" && P.nuFocus !== v) { P.nuFocus = v; renderNextUp(); }
@@ -4384,6 +4520,7 @@
       case "data-hb": H.zone = "hero"; H.heroBtn = v; heroKey(KEY.OK); break;
       case "data-r": var r = v, c = parseInt(f.el.getAttribute("data-c"), 10); H.zone = "rows"; H.row = r; H.cols[r] = c; applyHomeClass(); rowsKey(KEY.OK); break;
       case "data-db": D.zone = "btn"; D.btn = v; detailKey(KEY.OK); break;
+      case "data-dt": var t2 = detailTabs()[v]; if (t2) { D.zone = "tabs"; setTab(t2[0]); renderDetailBtns(); renderDetailLower(true); } break;
       case "data-ds": if (v < 0) { D.zone = "season"; renderDetailBtns(); renderDetailLower(false); openSeasonGrid(); break; }
         D.zone = "season"; D.sFocus = D.sIdx = v; selectSeason(); renderDetailBtns(); renderDetailLower(true); break;
       case "data-sg": if (SG.open) pickSeason(v >= D.seasons.length ? D.curIdx : v); break;
