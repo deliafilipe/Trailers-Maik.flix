@@ -1,0 +1,10 @@
+Package: com.filipe.flixtv
+Version: 1.14.0
+Section: misc
+Priority: optional
+Architecture: all
+Installed-Size: 316
+Maintainer: N/A <nobody@example.com>
+Description: This is a webOS application.
+webOS-Package-Format-Version: 2
+webOS-Packager-Version: x.y.x

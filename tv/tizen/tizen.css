@@ -1,0 +1,4 @@
+/* Samsung: com o AVPlay o vídeo fica numa camada ABAIXO da página — a página precisa ficar transparente */
+html.avp, html.avp body, html.avp #player, html.avp #video { background: transparent !important; }
+html.avp #video { visibility: hidden; }
+html.avp body:before, html.avp body:after { display: none !important; }

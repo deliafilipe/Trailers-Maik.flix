@@ -1,0 +1,13 @@
+{
+  "id": "com.filipe.flixtv",
+  "version": "1.16.0",
+  "vendor": "Maik",
+  "type": "web",
+  "main": "index.html",
+  "title": "Maik.Flix",
+  "icon": "icon.png",
+  "largeIcon": "largeIcon.png",
+  "bgColor": "#0b0b10",
+  "resolution": "1920x1080",
+  "disableBackHistoryAPI": true
+}

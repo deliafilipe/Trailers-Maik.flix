@@ -1,0 +1,59 @@
+# Gera os pacotes das TVs (LG .ipk e Samsung .wgt/projeto) a partir de tv/
+# e publica uma release quando uma tag tv-X.Y.Z é enviada.
+# Rodar à mão (Actions > Publicar TV > Run workflow) só gera os pacotes, sem release.
+name: Publicar TV
+
+on:
+  push:
+    tags: ["tv-*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Conferir sintaxe do JavaScript
+        run: |
+          for f in tv/src/*.js tv/tizen/tizen.js; do node -e "new Function(require('fs').readFileSync('$f','utf8'))" || exit 1; done
+
+      - name: Gerar pacotes
+        run: |
+          export SOURCE_DATE_EPOCH=$(git log -1 --format=%ct)
+          python3 tv/build.py out
+          cd out && sha256sum *.ipk *.wgt *_projeto.zip | tee SHA256SUMS.txt
+
+      - name: Conferir se a tag bate com a versão
+        if: startsWith(github.ref, 'refs/tags/')
+        run: |
+          V=$(python3 -c "import json;print(json.load(open('tv/src/appinfo.json'))['version'])")
+          if [ "$GITHUB_REF_NAME" != "tv-$V" ]; then echo "A tag $GITHUB_REF_NAME não bate com a versão $V do appinfo.json"; exit 1; fi
+
+      - name: Criar release
+        if: startsWith(github.ref, 'refs/tags/')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          V=${GITHUB_REF_NAME#tv-}
+          { cat tv/NOTAS.md; echo; echo '```'; cat out/SHA256SUMS.txt; echo '```'; } > notas.md
+          gh release create "$GITHUB_REF_NAME" --title "Maik.Flix TV $V" --notes-file notas.md \
+            out/*.ipk out/*.wgt out/*_projeto.zip out/SHA256SUMS.txt
+
+      - name: Guardar pacotes (execução manual)
+        if: ${{ !startsWith(github.ref, 'refs/tags/') }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: pacotes-tv
+          path: |
+            out/*.ipk
+            out/*.wgt
+            out/*_projeto.zip
+            out/SHA256SUMS.txt
