@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-H5HJjj7SI/WtMeMd+gcpzH3GGCcoew6pt7vg3El+LUY='; style-src 'unsafe-inline'; img-src data:; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-JCqgDUJd3buq4x89dRQNSLeqQ/hVoep6t9EYlj5TBcg='; style-src 'unsafe-inline'; img-src data:; connect-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer"><title>Atualizar o Maik.Flix</title>
 <style>
   * { box-sizing: border-box; } html, body { margin: 0; background: #0b0b0f; color: #fff; font-family: system-ui, -apple-system, Roboto, "Segoe UI", Arial, sans-serif; }
@@ -18,15 +18,22 @@
   "use strict";
   var v = document.getElementById("v");
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
-  var OK_URL = /^https:\/\/github\.com\/deliafilipe\/Trailers-Maik\.flix\/releases\/download\/[A-Za-z0-9._-]+\/[A-Za-z0-9._-]+$/;
+  var OK_URL = /^https:\/\/(github\.com\/deliafilipe\/Trailers-Maik\.flix\/releases\/download\/[A-Za-z0-9._-]+|deliafilipe\.github\.io\/Trailers-Maik\.flix\/app\/tv)\/[A-Za-z0-9._-]+$/;
   fetch("app/update.json?t=" + Date.now(), { cache: "no-store" }).then(function (r) { return r.json(); }).then(function (u) {
-    var tv = u && u.tv, apk = u && u.apk, h = "";
+    var tv = u && u.tv, sam = u && u.samsung, apk = u && u.apk, h = "", hs = "";
+    var wantSam = /[?&]tv=samsung\b/.test(location.search);
+    if (sam && OK_URL.test(sam.url) && /^[0-9a-f]{64}$/.test(sam.sha256)) {
+      hs = "<h1>TV Samsung · versão " + esc(sam.version) + "</h1><p>Baixe o arquivo e instale pelo mesmo instalador da primeira vez (ou pelo Tizen Studio no PC). Ele substitui a versão anterior.</p>" +
+        '<a class="red" id="wgt" href="#" style="display:block;line-height:50px;text-align:center;text-decoration:none;color:#fff">Baixar MaikFlix.wgt</a>' +
+        '<p class="small">SHA-256: <span id="wsha"></span><br>Seu histórico, a conta e a lista IPTV continuam depois de atualizar.</p>';
+    }
     if (tv && OK_URL.test(tv.url) && /^[0-9a-f]{64}$/.test(tv.sha256)) {
       var cmd = 'cd ~/storage/downloads && curl -fL -o maikflix-tv.ipk "' + tv.url + '" && echo "' + tv.sha256 + '  maikflix-tv.ipk" | sha256sum -c - && ares-install --device tv maikflix-tv.ipk';
-      h += "<h1>TV · versão " + esc(tv.version) + "</h1><p>Abra o <b>Termux</b>, cole o comando abaixo e aperte Enter. Ele baixa, confere se o arquivo é original (SHA-256) e instala na TV.</p>" +
+      h += "<h1>TV LG · versão " + esc(tv.version) + "</h1><p>Abra o <b>Termux</b>, cole o comando abaixo e aperte Enter. Ele baixa, confere se o arquivo é original (SHA-256) e instala na TV.</p>" +
         '<div class="cmd" id="cmd"></div><button class="red" id="copy">Copiar comando</button>' +
         '<p class="small">Seu histórico, a conta e a lista IPTV continuam depois de atualizar.</p>';
     }
+    h = wantSam ? hs + h : h + hs;
     if (apk && OK_URL.test(apk.url)) {
       h += '<h2>Celular · ' + esc(apk.versionName || "") + '</h2><p>O app do celular se atualiza sozinho. Se ainda não tem, <a id="apk" href="#">baixe o MaikFlix.apk</a>.</p>';
     }
@@ -41,6 +48,7 @@
       };
     }
     var a = document.getElementById("apk"); if (a) a.href = apk.url;
+    var w = document.getElementById("wgt"); if (w) { w.href = sam.url; document.getElementById("wsha").textContent = sam.sha256; }
   }).catch(function () { v.innerHTML = "<h1>Não consegui carregar</h1><p>Verifique a internet e tente de novo.</p>"; });
 })();
 </script></body></html>
