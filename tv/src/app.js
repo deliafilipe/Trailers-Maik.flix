@@ -104,6 +104,7 @@
     up: '<svg viewBox="0 0 24 24"><path d="M2 21h3V9H2v12zm19-11a2 2 0 0 0-2-2h-6.3l.95-4.57.03-.32a1.5 1.5 0 0 0-.44-1.06L12.17 1 6.59 6.59A2 2 0 0 0 6 8v11a2 2 0 0 0 2 2h9a2 2 0 0 0 1.84-1.22l3.02-7.05c.09-.23.14-.47.14-.73v-2z"/></svg>',
     down: '<svg viewBox="0 0 24 24"><path d="M22 3h-3v12h3V3zM3 14a2 2 0 0 0 2 2h6.3l-.95 4.57-.03.32c0 .41.17.79.44 1.06l1.07 1.05 5.58-5.59c.36-.36.59-.86.59-1.41V5a2 2 0 0 0-2-2H7a2 2 0 0 0-1.84 1.22L2.14 11.27c-.09.23-.14.47-.14.73v2z"/></svg>',
     film: '<svg viewBox="0 0 24 24"><path d="M4 4h16a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1zm1 2v2h2V6H5zm12 0v2h2V6h-2zM5 10v4h2v-4H5zm12 0v4h2v-4h-2zM5 16v2h2v-2H5zm12 0v2h2v-2h-2zM9 6v12h6V6H9z"/></svg>',
+    grid: '<svg viewBox="0 0 24 24"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></svg>',
     restart: '<svg viewBox="0 0 24 24"><path d="M12 5V1.5L7 6.5l5 5V7.2a5.8 5.8 0 1 1-5.8 5.8H4a8 8 0 1 0 8-8z"/></svg>'
   };
 
@@ -353,7 +354,8 @@
     RECENT_LIVE = pstore("recentLive2") || [];
     RECS = { ts: 0, basis: "", forYou: [], because: [] };
     RATE = pstore("ratings") || {}; NEWEP = pstore("newEp") || {}; UPC = (pstore("upc") || {}).l || [];
-    return dbGet("kv", recsKey()).then(function (r) { if (r && r.forYou) RECS = r; });
+    return dbGet("kv", recsKey()).then(function (r) { if (r && r.forYou) RECS = r; return dbGet("kv", collKey()); })
+      .then(function (c) { COLL = c && c.rows ? c : { ts: 0, basis: "", rows: [] }; });
   }
   var RATE = pstore("ratings") || {};                       // key -> {v: 1|-1, ts, s}
   var NEWEP = pstore("newEp") || {};                        // série -> nº de episódios novos
@@ -766,6 +768,7 @@
     function contOf(t) { return CONT_LIST.filter(function (i) { return !t || i.type === t; }); }
 
     PAGES = [{ id: "search", label: "Buscar", icon: true, sections: [], featured: [] }];
+    var cr = collRows(), nowD = new Date();
 
     // ---- Início ----
     var home = [];
@@ -786,6 +789,11 @@
     if (newAll.length >= 5) home.push(hub("Novidades", "poster", newAll));
     var moods = moodItems();
     if (moods.length >= 2) home.splice(Math.min(home.length, CONT_LIST.length ? 2 : 1), 0, hub("Explore por clima", "mood", moods));
+    if (cr.natal && natalSeason()) home.splice(Math.min(home.length, CONT_LIST.length ? 1 : 0), 0, hub("Especial de Natal", "poster", cr.natal));
+    if (nowD.getDate() <= 7) {                                // começo do mês: retrospectiva do mês que passou
+      var pm = new Date(nowD.getFullYear(), nowD.getMonth() - 1, 1), pym = ymOf(pm);
+      if (retroData(pym).s >= 600) home.splice(Math.min(home.length, CONT_LIST.length ? 1 : 0), 0, hub("Sua retrospectiva de " + MESES[pm.getMonth()], "mood", [retroCard(pym, 0)]));
+    }
     if (recentLive.length) home.push(hub("Vistos recentemente", "chan", recentLive, { sub: "Canais" }));
     if (favLive.length) home.push(hub("Canais favoritos", "chan", favLive));
     var mc = catSections("movie", "poster", 4), sc = catSections("series", "poster", 3);
@@ -818,8 +826,17 @@
       if (newSeries.length >= 5) sv.push(hub("Atualizadas recentemente", "poster", newSeries));
       PAGES.push({ id: "series", label: "Séries", sections: sv.concat(catSections("series", "poster")), featured: featuredFrom(["series"]) });
     }
+    if (cr.sagas.length || cr.genres.length || cr.natal) {
+      var cl = [], cf = [];
+      if (cr.natal && natalSeason()) cl.push(hub("Especial de Natal", "poster", cr.natal));
+      cr.sagas.forEach(function (x) { cl.push(hub(x.t, "poster", x.l, { sub: "Saga" })); cf.push(x.l[x.l.length - 1]); });
+      if (cr.natal && !natalSeason()) cl.push(hub("Filmes de Natal", "poster", cr.natal));
+      cr.genres.forEach(function (x) { cl.push(hub(x.t, "poster", x.l)); });
+      PAGES.push({ id: "coll", label: "Coleções", sections: cl, featured: cf.slice(0, 7) });
+    }
     var ml = [];
     if (CONT_LIST.length) ml.push(hub("Continuar assistindo", "wide", contOf(), { cont: true }));
+    ml.push(hub("Sua retrospectiva", "mood", retroMonths().map(retroCard)));
     var favM = favVod.filter(function (i) { return i.type === "movie"; }), favS = favVod.filter(function (i) { return i.type === "series"; });
     if (favM.length) ml.push(hub("Filmes", "poster", favM));
     if (favS.length) ml.push(hub("Séries", "poster", favS));
@@ -827,6 +844,8 @@
     if (upc.length) ml.splice(CONT_LIST.length ? 1 : 0, 0, hub("Próximos lançamentos", "wide", upc));
     if (newEps.length) ml.splice(CONT_LIST.length ? 1 : 0, 0, hub("Novos episódios", "poster", newEps));
     if (favLive.length) ml.push(hub("Canais favoritos", "chan", favLive));
+    var hid = badItems();
+    if (hid.length) ml.push(hub("Escondidos pela faxina", "poster", hid, { noBad: true, sub: "Não abriram 2 vezes" }));
     PAGES.push({ id: "mylist", label: "Minha Lista", sections: ml, featured: [] });
     PAGES.push({ id: "profile", label: PROF.name, avatar: true, icon: false, sections: [], featured: [] });
 
@@ -860,7 +879,13 @@
 
   function page() { return PAGES[H.pageIdx]; }
   function secs() { var p = page(); return p && p.sections ? p.sections : []; }
-  function secItems(s) { return s ? (s.items || (s.cat != null ? memItems(s.type, s.cat) : null)) : null; }
+  function secItems(s) {
+    var a = s ? (s.items || (s.cat != null ? memItems(s.type, s.cat) : null)) : null;
+    if (!a || !BADN || s.noBad) return a;                    // faxina: tira os que não abrem
+    if (s._src === a && s._bv === BADV) return s._f;
+    s._src = a; s._bv = BADV; s._f = a.filter(function (x) { return !isBad(x); });
+    return s._f;
+  }
   function hasHero() { var p = page(); return !!(p && p.featured && p.featured.length); }
   function focusedItem() {
     if (!page()) return null;
@@ -1252,6 +1277,14 @@
       $("infoMeta").innerHTML = ""; $("infoOverview").textContent = s && !secItems(s) ? "Carregando…" : "";
       setBg($("infoBg"), null); $("infoLogo").className = ""; return;
     }
+    if (it.retro) {
+      $("infoKicker").innerHTML = "Retrospectiva";
+      $("infoTitle").textContent = "Sua retrospectiva · " + it.name;
+      $("infoMeta").innerHTML = '<span class="mc">' + esc(it.sub2 || "") + "</span>";
+      $("infoOverview").textContent = "Quanto você assistiu, seus títulos favoritos e seus hábitos no mês. OK para abrir.";
+      setBg($("infoBg"), null); $("infoLogo").className = "";
+      return;
+    }
     if (it.type === "mood") {
       $("infoKicker").innerHTML = "Explorar";
       $("infoTitle").textContent = it.name;
@@ -1391,7 +1424,7 @@
     if (it.type === "mood") {
       var mc = it.mood.c;
       return '<div class="mbg" style="background:' + mc[1] + ";background:-webkit-linear-gradient(135deg," + mc[0] + "," + mc[1] + ");background:linear-gradient(135deg," + mc[0] + "," + mc[1] + ')"></div>' +
-        '<div class="mglow"></div><div class="mn">' + esc(it.name) + '</div><div class="mc2">' + (it.n ? fmtN(it.n) + " títulos" : "") + "</div>";
+        '<div class="mglow"></div><div class="mn">' + esc(it.name) + '</div><div class="mc2">' + (it.n ? fmtN(it.n) + " títulos" : it.sub2 ? esc(it.sub2) : "") + "</div>";
     }
     if (s.layout === "chan" || it.type === "live") {
       h = '<div class="num">' + esc(it.num || "") + "</div>" + (isFav(it) ? '<div class="fav">★</div>' : "");
@@ -1524,6 +1557,7 @@
   }
   function openItem(it, s) {
     if (!it) return;
+    if (it.retro) return openRetro(it.retro);
     if (it.type === "mood") return openMood(it);
     if (it.type === "live") return playLive(it, screen, s ? secItems(s) : null);
     if (s && s.cont && it.type === "movie") { var c = CONT[it.key]; return playVod(it, it.url, it.name, c ? c.t : 0, null, screen); }
@@ -1733,9 +1767,9 @@
         .slice(0, n);
     });
   }
-  function recsFor(it, n) {
+  function recsFor(it, n, all) {
     n = n || 12;
-    var ex = watchedSet(); ex[it.key] = 1;
+    var ex = all ? {} : watchedSet(); ex[it.key] = 1;
     var tv = it.type === "series";
     return tmIdOf(it).then(function (id) { return id ? tmRecs(tv, id) : []; }, function () { return []; })
       .then(function (list) {
@@ -1856,7 +1890,7 @@
         if (ok) { hits.push({ e: e, s: e.n.indexOf(q) === 0 ? 0 : e.n.indexOf(" " + q) >= 0 ? 1 : 2 }); if (hits.length > 600) break; }
       }
       hits.sort(function (a, b) { return a.s - b.s; });
-      var res = hits.slice(0, 60).map(function (h) { return mk(h.e.t, h.e.c, h.e.o); });
+      var res = hits.slice(0, 80).map(function (h) { return mk(h.e.t, h.e.c, h.e.o); }).filter(function (x) { return !BADN || !isBad(x); }).slice(0, 60);
       var seenK = {}; res.forEach(function (x) { seenK[x.key] = 1; });
       res = personalHits(toks).filter(function (x) { if (seenK[x.key]) return false; seenK[x.key] = 1; return true; }).concat(res).slice(0, 60);
       showResults(res, res.length ? "Resultados para “" + esc(S.q) + "”" : "Nada encontrado para “" + esc(S.q) + "”");
@@ -2023,7 +2057,24 @@
         D.list = items.slice(start, start + 31).filter(function (x) { return x.key !== it.key; }).slice(0, 30);
         renderDetailLower(true);
       });
+      recsFor(it, 24, true).then(function (l) {                // sem saga: títulos semelhantes (TMDB) do seu catálogo
+        if (D.it !== it || D.mode !== "sim" || D.zone === "track" || (D.simTitle && D.simTitle.indexOf("Saga") === 0) || l.length < 3) return;
+        D.list = l; D.simTitle = "Títulos semelhantes"; D.col = 0;
+        renderDetailLower(true);
+      }, function () {});
     }
+  }
+  function toggleSeriesSim() {
+    var it = D.it;
+    if (D.mode === "sim") { D.mode = "eps"; D.simTitle = ""; selectSeason(); renderDetailBtns(); renderDetailLower(true); return; }
+    D.mode = "sim"; D.list = []; D.col = 0; D.simTitle = "Séries semelhantes";
+    renderDetailBtns(); renderDetailLower(true);
+    $("dRowTitle").innerHTML = "Procurando séries semelhantes…";
+    recsFor(it, 24, true).then(function (l) {
+      if (D.it !== it || D.mode !== "sim") return;
+      D.list = l; renderDetailLower(true);
+      if (!l.length) $("dRowTitle").innerHTML = "Nenhuma série semelhante no seu catálogo";
+    }, function () { if (D.it === it && D.mode === "sim") $("dRowTitle").innerHTML = "Não consegui buscar séries semelhantes agora"; });
   }
   function setupSeasons() {
     var it = D.it, eps = it.episodes || [], seen = {};
@@ -2192,7 +2243,9 @@
     b.push({ label: fav ? "Na Minha Lista" : "Minha Lista", icon: fav ? ICO.check : ICO.plus, sub: true, act: function () { toggleFav(it); } });
     b.push({ label: "", icon: ICO.up, sub: true, cls: "ico" + (rv > 0 ? " up" : ""), act: function () { rateItem(it, 1); } });
     b.push({ label: "", icon: ICO.down, sub: true, cls: "ico" + (rv < 0 ? " down" : ""), act: function () { rateItem(it, -1); } });
+    if (it.type === "series" && !D.loading) b.push({ label: D.mode === "sim" ? "Episódios" : "Semelhantes", icon: D.mode === "sim" ? ICO.film : ICO.grid, sub: true, act: toggleSeriesSim });
     if (D.trailer) { var tk = D.trailer; b.push({ label: "Trailer", icon: ICO.film, sub: true, act: function () { previewStop(); launchYouTube(tk); } }); }
+    if (BAD[it.key] && BAD[it.key].n >= 2) b.push({ label: "Mostrar de novo", icon: ICO.restart, sub: true, act: function () { clearBad(it); toast("Voltou para a lista"); renderDetailBtns(); } });
     D.btns = b;
     if (D.btn >= b.length) D.btn = b.length - 1;
     var h = "";
@@ -2214,7 +2267,7 @@
     if (sh && !many) fitSeasonPills();
     if (!D.loading) {
       if (D.mode === "eps") $("dRowTitle").innerHTML = "Episódios<em>" + (D.seasons.length ? "Temporada " + D.seasons[D.sIdx] + " · " : "") + D.list.length + (D.list.length === 1 ? " episódio" : " episódios") + "</em>";
-      else if (D.mode === "sim" && D.simTitle) $("dRowTitle").innerHTML = esc(D.simTitle) + "<em>" + D.list.length + " filmes no seu catálogo</em>";
+      else if (D.mode === "sim" && D.simTitle) $("dRowTitle").innerHTML = esc(D.simTitle) + "<em>" + D.list.length + (D.simTitle.indexOf("Saga") === 0 ? " filmes" : " títulos") + " no seu catálogo</em>";
       else if (D.mode === "sim") $("dRowTitle").innerHTML = D.list.length ? "Mais em <em style=\"margin-left:0;color:#e8e8e8;font-size:26px;font-weight:700\">" + esc(D.it.group || "") + "</em>" : "";
     }
     renderDetailTrack(rebuild);
@@ -2331,7 +2384,7 @@
   function setCenter(c) { $("osdCenter").className = c || ""; }
   function pmsg(h) { $("playerMsg").innerHTML = h; }
   function startVideo(url) {
-    pmsg(""); setCenter("spin");
+    pmsg(""); setCenter("spin"); P.badDone = false; statStart();
     video.src = url; video.load();
     var pp = video.play(); if (pp && pp.catch) pp.catch(function () {});
   }
@@ -2367,7 +2420,7 @@
     if (screen !== "player") P.from = from || screen;
     else saveProg();
     P.mode = "vod"; P.it = it; P.url = url; P.ep = ep || null; P.start = startAt || 0; P.seekT = null;
-    P.vodStart = Date.now(); P.segs = null; hideSkip();
+    P.vodStart = Date.now(); P.segs = null; hideSkip(); P.finDone = false;
     hideNextUp(); hidePostPlay(); P.nuDismissed = false; P.ppDismissed = false; P.recs = null; P.recsReq = false; P.tidbAt = null;
     subsOff(); closeSubPanel(); SP.list = null; if (SUB.series !== it.key) SUB.off = 0; SUB.series = it.key;
     $("player").classList.remove("live");
@@ -2388,6 +2441,7 @@
   function saveProg() {
     if (P.mode !== "vod" || !P.url || !P.it || !video.duration || !isFinite(video.duration) || video.currentTime < 5) return;
     setProg(P.url, { t: video.currentTime, d: video.duration, ts: Date.now() });
+    if (!P.finDone && video.currentTime / video.duration > 0.9) { P.finDone = true; statFinished(!P.ep); }
     RECENT = RECENT.filter(function (e) { return e.k !== P.it.key; });
     RECENT.unshift({ k: P.it.key, u: P.url, l: P.ep ? "T" + P.ep.season + " E" + P.ep.episode : "", ts: Date.now(), s: snap(P.it) });
     RECENT = RECENT.slice(0, 40);
@@ -2395,6 +2449,7 @@
     pagesDirty = true;
   }
   function stopPlayer() {
+    statStop();
     saveProg();
     subsOff(); closeSubPanel();
     hideNextUp(); hidePostPlay();
@@ -3082,7 +3137,7 @@
     P.start = 0;
     if (P.mode === "vod") { loadTidb(); autoSubs(); }
   });
-  video.addEventListener("playing", function () { pmsg(""); setCenter(""); showOsd(); });
+  video.addEventListener("playing", function () { pmsg(""); setCenter(""); showOsd(); if (P.it && BAD[P.it.key]) clearBad(P.it); });
   video.addEventListener("waiting", function () { setCenter("spin"); });
   video.addEventListener("pause", function () { updatePP(); if (P.mode === "vod" && !video.ended && screen === "player") { setCenter("pause"); showOsd(); } });
   video.addEventListener("play", function () { updatePP(); if ($("osdCenter").className === "pause") setCenter(""); });
@@ -3097,6 +3152,8 @@
   });
   video.addEventListener("error", function () {
     if (!P.mode) return;
+    var ec = video.error ? video.error.code : 0;
+    if ((ec === 3 || ec === 4) && navigator.onLine !== false && !P.badDone) { P.badDone = true; markBad(P.it); }
     var c = video.error ? video.error.code : 0;
     setCenter("");
     pmsg((c === 4 ? "A TV não conseguiu tocar este fluxo.<br>Formato possivelmente não suportado pelo navegador da TV."
@@ -3138,6 +3195,7 @@
   function handleKey(k) {
     if (DLG.open) return dlgKey(k);
     if (ACU.open) return acctKey(k);
+    if (RT.open) return retroKey(k);
     if (screen === "profiles") return profKey(k);
     if (screen === "home") homeKey(k);
     else if (screen === "detail") detailKey(k);
@@ -3313,9 +3371,380 @@
         if (now - (ts.ne || 0) > 6 * 3600000) { ts.ne = now; pstore("bgTs", ts); return checkNewEps(); }
       }).then(function () {
         if (hasTmdb() && now - (ts.up || 0) > 12 * 3600000) { ts.up = now; pstore("bgTs", ts); return checkUpcoming(); }
-      }).then(null, function () {});
+      }).then(function () { return computeColl(false); }).then(null, function () {});
     }, delay);
   }
+
+  /* ---------------------------------------------------------
+     COLEÇÕES — sagas (pelo nome do título) e gêneros
+     (TMDB "discover" casado com o seu catálogo + nome da categoria / gênero do servidor)
+     --------------------------------------------------------- */
+  var FRANCH = [
+    { n: "Especial de Natal", g: "natal", cat: /\bnatal|christmas/,
+      re: /\bnatal(in[oa]s?)?\b|christmas|\bxmas\b|\bgrinch\b|papai noel|santa claus|esqueceram de mim|home alone|polar express|expresso polar|\bklaus\b|um duende em nova york|simplesmente amor|love actually|o amor nao tira ferias|milagre na rua 34|miracle on 34th/ },
+    { n: "Homem-Aranha", re: /homem[- ]?aranha|spider[- ]?man|aranhaverso|spider[- ]?verse/ },
+    { n: "Vingadores e Marvel", re: /vingadores|avengers|homem de ferro|iron man|capitao america|captain america|\bthor\b|\bhulk\b|pantera negra|black panther|guardioes da galaxia|guardians of the galaxy|doutor estranho|doctor strange|homem[- ]formiga|ant[- ]man|capita marvel|captain marvel|viuva negra|black widow|\beternos\b|shang[- ]chi|wandavision|\bloki\b|deadpool|wolverine|\bx[- ]men\b|demolidor|daredevil|gaviao arqueiro|hawkeye|thunderbolts|quarteto fantastico|fantastic four/ },
+    { n: "Harry Potter e o Mundo Bruxo", re: /harry potter|animais fantasticos|fantastic beasts/ },
+    { n: "O Senhor dos Anéis e O Hobbit", re: /senhor dos aneis|lord of the rings|\bo hobbit\b|the hobbit|aneis de poder|rings of power/ },
+    { n: "Star Wars", re: /star wars|guerra nas estrelas|mandalorian|\bandor\b|ahsoka|rogue one|obi[- ]wan|boba fett/ },
+    { n: "Batman, Superman e DC", re: /batman|superman|liga da justica|justice league|mulher[- ]maravilha|wonder woman|aquaman|\bcoringa\b|\bjoker\b|esquadrao suicida|suicide squad|\bthe flash\b|\bshazam\b|o pinguim|the penguin|adao negro|black adam|besouro azul|blue beetle|pacificador|peacemaker/ },
+    { n: "Velozes e Furiosos", re: /velozes e furiosos|fast (and|&) furious|hobbs (e|&) shaw|\bfast x\b/ },
+    { n: "Jurassic Park e Jurassic World", re: /jurassic|parque dos dinossauros/ },
+    { n: "Missão: Impossível", re: /missao[: -]+impossivel|mission[: -]+impossible/ },
+    { n: "007 · James Bond", re: /\b007\b|james bond/ },
+    { n: "Piratas do Caribe", re: /piratas do caribe|pirates of the caribbean/ },
+    { n: "Jogos Vorazes", re: /jogos vorazes|hunger games/ },
+    { n: "Invocação do Mal e Annabelle", re: /invocacao do mal|the conjuring|annabelle|\ba freira\b|\bthe nun\b/ },
+    { n: "John Wick", re: /john wick/ },
+    { n: "Matrix", re: /\bmatrix\b/ },
+    { n: "Transformers", re: /transformers|bumblebee/ },
+    { n: "Rocky e Creed", re: /\brocky\b|\bcreed\b/ },
+    { n: "Toy Story", re: /toy story/ },
+    { n: "Shrek", re: /\bshrek\b/ },
+    { n: "Planeta dos Macacos", re: /planeta dos macacos|planet of the apes/ },
+    { n: "Duna", re: /\bduna\b|\bdune\b/ },
+    { n: "Alien e Predador", re: /\balien\b|\baliens\b|\bpredador\b|\bpredator\b|prometheus/ },
+    { n: "O Exterminador do Futuro", re: /exterminador do futuro|terminator/ }
+  ];
+  var FRANCH_ANY = new RegExp(FRANCH.map(function (f) { return "(?:" + f.re.source + ")"; }).join("|"));
+  // [id do gênero no TMDB, título da fileira, regra no nome da categoria]
+  var MGEN = [[28, "Filmes de ação", /acao|action/], [27, "Filmes de terror", /terror|horror/], [35, "Filmes de comédia", /comedia|comedy/],
+    [18, "Filmes de drama", /drama/], [53, "Filmes de suspense", /suspense|thriller/], [10749, "Filmes de romance", /romance|romantic/],
+    [878, "Filmes de ficção científica", /ficcao|sci-?fi/], [80, "Filmes policiais", /policia|crime/], [16, "Filmes de animação", /anima|desenho/],
+    [14, "Filmes de fantasia", /fantasia|fantasy/], [10751, "Filmes para a família", /famili/], [99, "Documentários", /document/]];
+  // séries de terror não têm gênero próprio no TMDB: usa a palavra-chave "horror"
+  var SGEN = [["kw:horror", "Séries de terror", /terror|horror/], [18, "Séries de drama", /drama/], [35, "Séries de comédia", /comedia|comedy|sitcom/],
+    [80, "Séries policiais", /crime|policia/], [10759, "Séries de ação e aventura", /acao|action|aventura|adventure/],
+    [10765, "Séries de ficção e fantasia", /ficcao|sci-?fi|fantasia|fantasy/], [9648, "Séries de mistério", /misterio|mystery/],
+    [16, "Animações e animes", /anima|anime|desenho/], [99, "Séries documentais", /document/], [10764, "Reality shows", /reality/]];
+  var COLL = { ts: 0, basis: "", rows: [] }, collRunning = false;
+  function collKey() { return "coll" + (PROF.kids ? ":k" : ""); }
+  function collBasis() { return "v1|" + ((CAT && CAT.ts) || 0) + "|" + (PROF.kids ? 1 : 0); }
+  function natalSeason() { var d = new Date(), m = d.getMonth(), day = d.getDate(); return (m === 10 && day >= 15) || m === 11 || (m === 0 && day <= 6); }
+  function gentle(ms) {                                     // pausa entre pedidos; espera o vídeo terminar
+    return new Promise(function (res) { (function w() { if (screen === "player") setTimeout(w, 5000); else setTimeout(res, ms || 250); })(); });
+  }
+  function horrorKw() {
+    return dbGet("tm", "kw:horror").then(function (c) {
+      if (c && c.id) return c.id;
+      return tmGet("/search/keyword", { query: "horror" }).then(function (r) {
+        var l = (r && r.results) || [], x = l.filter(function (k) { return k.name === "horror"; })[0] || l[0];
+        if (x) dbPut("tm", "kw:horror", { id: x.id });
+        return x ? x.id : 0;
+      });
+    }).then(null, function () { return 0; });
+  }
+  // títulos populares de um gênero no TMDB (3 páginas), guardados por 5 dias
+  function discover(tv, gid) {
+    var k = "disc:" + (tv ? "tv:" : "mv:") + gid;
+    return dbGet("tm", k).then(function (c) {
+      if (c && Date.now() - c.ts < 5 * 86400000) return c.l;
+      return (String(gid).indexOf("kw:") === 0 ? horrorKw() : Promise.resolve(gid)).then(function (id) {
+        if (!id) return [];
+        var out = [], p = 1;
+        function page() {
+          var q = { sort_by: "popularity.desc", page: p, "vote_count.gte": tv ? 20 : 60 };
+          if (String(gid).indexOf("kw:") === 0) q.with_keywords = id; else q.with_genres = id;
+          return tmGet(tv ? "/discover/tv" : "/discover/movie", q).then(function (r) {
+            out = out.concat(tmConv(r));
+            if (++p <= 3 && r && r.total_pages >= p) return gentle(250).then(page);
+          });
+        }
+        return page().then(function () { dbPut("tm", k, { ts: Date.now(), l: out }); return out; });
+      });
+    }).then(null, function () { return []; });
+  }
+  function dedupe(entries, byYear) {
+    var seen = {}, out = [];
+    entries.forEach(function (e) {
+      var k = e.t + ":" + (e.k || normKey(e.o.n)) + ":" + (e.o.y || "");
+      if (!seen[k]) { seen[k] = 1; out.push(e); }
+    });
+    if (byYear) out.sort(function (a, b) { return ((a.o.y || 9999) - (b.o.y || 9999)) || (a.n < b.n ? -1 : a.n > b.n ? 1 : 0); });
+    return out;
+  }
+  function eSnap(e) { return { t: e.t, c: e.c, o: e.o }; }
+  function computeColl(force) {
+    if (collRunning || !CAT || !CAT.ts) return Promise.resolve();
+    var basis = collBasis();
+    if (!force && COLL.basis === basis && Date.now() - COLL.ts < 3 * 86400000) return Promise.resolve();
+    collRunning = true;
+    var fr = FRANCH.map(function () { return []; }), gm = MGEN.map(function () { return []; }), gs = SGEN.map(function () { return []; });
+    return new Promise(function (res) { buildIndex(res); }).then(function () {
+      var list = SIDX || [];
+      return new Promise(function (res) {
+        sliced(list.length, function (i) {
+          var e = list[i];
+          if (e.t === "live" || !catOk(e.t, e.c)) return;
+          var cn = norm(CATNAME[e.t + ":" + e.c] || "");
+          if (FRANCH_ANY.test(e.n) || /\bnatal|christmas/.test(cn)) {
+            for (var f = 0; f < FRANCH.length; f++) if (FRANCH[f].re.test(e.n) || (FRANCH[f].cat && FRANCH[f].cat.test(cn))) fr[f].push(e);
+          }
+          if (e.t === "movie") { for (var g = 0; g < MGEN.length; g++) if (MGEN[g][2].test(cn)) gm[g].push(e); }
+          else { var gt = cn + " " + norm(e.o.g || ""); for (var h = 0; h < SGEN.length; h++) if (SGEN[h][2].test(gt)) gs[h].push(e); }
+        }, res);
+      });
+    }).then(function () {
+      if (!hasTmdb()) return [[], []];
+      var mv = [], tv = [];
+      return withMap().then(function () {
+        var i = 0;
+        function next() {
+          if (i >= MGEN.length + SGEN.length) return [mv, tv];
+          var isTv = i >= MGEN.length, gid = isTv ? SGEN[i - MGEN.length][0] : MGEN[i][0];
+          i++;
+          return gentle(200).then(function () { return discover(isTv, gid); }).then(function (l) {
+            var hits = l.length ? matchRecs(isTv ? "series" : "movie", l, {}) : [];
+            (isTv ? tv : mv).push(hits);
+            return next();
+          });
+        }
+        return next();
+      });
+    }).then(function (tm) {
+      var rows = [];
+      FRANCH.forEach(function (f, i) {
+        var l = dedupe(fr[i], true);
+        if (l.length >= 2) rows.push({ t: f.n, g: f.g || "saga", l: l.slice(0, 40).map(eSnap) });
+      });
+      function genreRow(title, tmHits, catHits, g) {
+        var seen = {}, l = [];
+        (tmHits || []).forEach(function (it) { if (!seen[it.key] && l.length < 40) { seen[it.key] = 1; l.push(snap(it)); } });
+        dedupe(catHits).sort(function (a, b) { return (b.o.r || 0) - (a.o.r || 0) || (b.o.a || 0) - (a.o.a || 0); }).forEach(function (e) {
+          var it = mk(e.t, e.c, e.o);
+          if (!seen[it.key] && l.length < 40) { seen[it.key] = 1; l.push(eSnap(e)); }
+        });
+        if (l.length >= 5) rows.push({ t: title, g: g, l: l });
+      }
+      MGEN.forEach(function (x, i) { genreRow(x[1], tm[0][i], gm[i], "mg"); });
+      SGEN.forEach(function (x, i) { genreRow(x[1], tm[1][i], gs[i], "sg"); });
+      COLL = { ts: Date.now(), basis: basis, rows: rows };
+      dbPut("kv", collKey(), COLL);
+      collRunning = false;
+      pagesDirty = true; scheduleRebuild();
+    }).then(null, function () { collRunning = false; });
+  }
+  function collRows() {
+    var out = { natal: null, sagas: [], genres: [] };
+    (COLL.rows || []).forEach(function (r) {
+      var l = r.l.map(unsnap).filter(function (x) { return x && catOk(x.type, x.cat); });
+      if (r.g === "natal") { if (l.length >= 2) out.natal = l; }
+      else if (r.g === "saga") { if (l.length >= 2) out.sagas.push({ t: r.t, l: l }); }
+      else if (l.length >= 5) out.genres.push({ t: r.t, l: l });
+    });
+    return out;
+  }
+
+  /* ---------------------------------------------------------
+     FAXINA — título ou canal que falha 2 vezes (com pelo menos 10 min
+     entre as tentativas) some das fileiras e da busca por 30 dias.
+     Fica em Minha Lista › Escondidos; se voltar a tocar, volta sozinho.
+     --------------------------------------------------------- */
+  var BAD = store("badItems") || {}, BADV = 0, BADN = 0;
+  function badCount() {
+    var n = 0, now = Date.now(), ch = false;
+    for (var k in BAD) if (BAD.hasOwnProperty(k)) {
+      if (now - BAD[k].ts > 30 * 86400000) { delete BAD[k]; ch = true; } else if (BAD[k].n >= 2) n++;
+    }
+    if (ch) store("badItems", BAD);
+    BADN = n;
+  }
+  badCount();
+  function isBad(it) { var b = it && BAD[it.key]; return !!(b && b.n >= 2); }
+  function markBad(it) {
+    if (!it || !it.key || it.type === "mood") return;
+    var b = BAD[it.key] || { n: 0, ts: 0 }, now = Date.now();
+    if (!b.n || now - b.ts > 10 * 60000) b.n++;              // tentativas seguidas contam como uma
+    b.ts = now; b.s = snap(it); BAD[it.key] = b; store("badItems", BAD);
+    if (b.n === 2) {
+      badCount(); BADV++; pagesDirty = true;
+      toast("Não abriu de novo: escondido da lista (fica em Minha Lista › Escondidos)");
+    }
+  }
+  function clearBad(it) {
+    if (!it || !BAD[it.key]) return;
+    var was = BAD[it.key].n >= 2;
+    delete BAD[it.key]; store("badItems", BAD);
+    if (was) { badCount(); BADV++; pagesDirty = true; scheduleRebuild(); }
+  }
+  function badItems() {
+    var l = [];
+    for (var k in BAD) if (BAD.hasOwnProperty(k) && BAD[k].n >= 2) { var x = unsnap(BAD[k].s); if (x) l.push(x); }
+    return l;
+  }
+
+  /* ---------------------------------------------------------
+     RETROSPECTIVA — tempo assistido por perfil, mês e aparelho.
+     Cada aparelho grava a própria chave (stats:AAAA-MM:aparelho), então
+     a nuvem junta TV, Samsung e celular sem conflito.
+     --------------------------------------------------------- */
+  var DEV = (function () {
+    var d = store("devId");
+    if (!d || !/^[a-z0-9]{6,12}$/.test(d)) {
+      d = ""; for (var i = 0; i < 8; i++) d += "abcdefghijklmnopqrstuvwxyz0123456789".charAt(Math.floor(Math.random() * 36));
+      store("devId", d);
+    }
+    return d;
+  })();
+  var MESES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
+  var DIAS = ["domingo", "segunda", "terça", "quarta", "quinta", "sexta", "sábado"];
+  var ST = { buf: null, key: "", ym: "", t: null, last: -1, dirty: false, saved: 0 };
+  function ymOf(d) { return d.getFullYear() + "-" + pad2(d.getMonth() + 1); }
+  function statBuf(ym) {
+    var key = pkey("stats:" + ym + ":" + DEV);
+    if (ST.buf && ST.key === key) return ST.buf;
+    statFlush();
+    ST.key = key; ST.ym = ym;
+    ST.buf = store(key) || { v: 1, s: 0, d: {}, h: [], w: [], k: {}, g: {}, fe: 0, fm: 0 };
+    return ST.buf;
+  }
+  function statFlush() {
+    if (!ST.buf || !ST.dirty) return;
+    var b = ST.buf, ks = Object.keys(b.k);
+    if (ks.length > 60) {                                   // guarda só os 40 mais vistos
+      ks.sort(function (x, y) { return b.k[y][0] - b.k[x][0]; }).slice(40).forEach(function (x) { delete b.k[x]; });
+    }
+    store(ST.key, b); ST.dirty = false; ST.saved = Date.now();
+  }
+  function genreOf(it) {
+    if (it.type === "live") return "Canais ao vivo";
+    var g = genreNames(it).split(",")[0];
+    if (g) return g.replace(/^\s+|\s+$/g, "");
+    return String(it.group || "").split(/[|:•\-]/).pop().replace(/^\s+|\s+$/g, "");
+  }
+  function statAdd(sec) {
+    var it = P.it; if (!it) return;
+    var now = new Date(), b = statBuf(ymOf(now)), dd = pad2(now.getDate()), h = now.getHours(), w = now.getDay();
+    b.s += sec;
+    b.d[dd] = (b.d[dd] || 0) + sec;
+    b.h[h] = (b.h[h] || 0) + sec;
+    b.w[w] = (b.w[w] || 0) + sec;
+    var e = b.k[it.key]; if (!e) e = b.k[it.key] = [0, snap(it)];
+    e[0] += sec;
+    var g = genreOf(it); if (g) b.g[g] = (b.g[g] || 0) + sec;
+    ST.dirty = true;
+    if (Date.now() - ST.saved > 60000) statFlush();
+  }
+  function statFinished(movie) {
+    var b = statBuf(ymOf(new Date()));
+    if (movie) b.fm = (b.fm || 0) + 1; else b.fe = (b.fe || 0) + 1;
+    ST.dirty = true; statFlush();
+  }
+  function statTick() {
+    if (screen !== "player" || !P.mode || !P.it || video.paused || video.ended || document.hidden) return;
+    var c = video.currentTime || 0;
+    if (P.mode === "vod" && ST.last >= 0 && Math.abs(c - ST.last) < 2) { ST.last = c; return; }   // parado carregando
+    ST.last = c; statAdd(15);
+  }
+  function statStart() { clearInterval(ST.t); ST.last = -1; ST.t = setInterval(statTick, 15000); }
+  function statStop() { clearInterval(ST.t); ST.t = null; statFlush(); }
+  document.addEventListener("visibilitychange", function () { if (document.hidden) statFlush(); });
+
+  var RD_CACHE = {};
+  function retroData(ym) {
+    var c = RD_CACHE[ym + "|" + PROF.id];
+    if (c && Date.now() - c.ts < 60000) return c.r;
+    var r = retroData0(ym); RD_CACHE[ym + "|" + PROF.id] = { ts: Date.now(), r: r };
+    return r;
+  }
+  function retroData0(ym) {
+    statFlush();
+    var pre = pkey("stats:" + ym + ":"), R = { s: 0, d: {}, h: [], w: [], k: {}, g: {}, fe: 0, fm: 0 }, i, j;
+    try {
+      for (i = 0; i < localStorage.length; i++) {
+        var key = localStorage.key(i);
+        if (key.indexOf(pre) !== 0) continue;
+        var b = JSON.parse(localStorage.getItem(key)); if (!b) continue;
+        R.s += b.s || 0; R.fe += b.fe || 0; R.fm += b.fm || 0;
+        for (var d in b.d) if (b.d.hasOwnProperty(d)) R.d[d] = (R.d[d] || 0) + b.d[d];
+        for (j = 0; j < 24; j++) R.h[j] = (R.h[j] || 0) + ((b.h && b.h[j]) || 0);
+        for (j = 0; j < 7; j++) R.w[j] = (R.w[j] || 0) + ((b.w && b.w[j]) || 0);
+        for (var k in b.k) if (b.k.hasOwnProperty(k)) { var e = R.k[k]; if (!e) e = R.k[k] = [0, b.k[k][1]]; e[0] += b.k[k][0]; }
+        for (var g in b.g) if (b.g.hasOwnProperty(g)) R.g[g] = (R.g[g] || 0) + b.g[g];
+      }
+    } catch (x) {}
+    return R;
+  }
+  function retroMonths() {
+    var set = {}, cur = ymOf(new Date()), re = new RegExp("^" + reEsc(pkey("stats:")) + "(\\d{4}-\\d{2}):");
+    try { for (var i = 0; i < localStorage.length; i++) { var m = re.exec(localStorage.key(i)); if (m) set[m[1]] = 1; } } catch (e) {}
+    set[cur] = 1;
+    return Object.keys(set).sort().reverse().slice(0, 6);
+  }
+  function fmtDur(sec) {
+    var h = Math.floor(sec / 3600), m = Math.round((sec % 3600) / 60);
+    if (m === 60) { h++; m = 0; }
+    return h ? h + " h" + (m ? " " + m + " min" : "") : Math.max(1, m) + " min";
+  }
+  function monthName(ym) { var p = ym.split("-"); return MESES[parseInt(p[1], 10) - 1] + " de " + p[0]; }
+  function cap(s) { return s.charAt(0).toUpperCase() + s.slice(1); }
+  var RT_COLORS = [["#e50914", "#5a0510"], ["#7a3cff", "#1f0d5c"], ["#ff8a3d", "#7a1f2b"], ["#2bb5d2", "#0f3d6e"], ["#38c768", "#0f4f2e"], ["#ff4f8b", "#5c0f3a"]];
+  function retroCard(ym, i) {
+    var R = retroData(ym), cur = ym === ymOf(new Date()), c = RT_COLORS[i % RT_COLORS.length];
+    return { type: "mood", key: "retro:" + ym, retro: ym, name: cap(monthName(ym)), n: 0,
+      sub2: R.s >= 60 ? fmtDur(R.s) + " assistidos" + (cur ? " até agora" : "") : (cur ? "Começa a contar agora" : "Sem registros"),
+      mood: { d: "Sua retrospectiva", c: c }, cats: [] };
+  }
+  var RT = { open: false, ym: "", i: 0, slides: [] };
+  function topKeys(o, n) { return Object.keys(o).sort(function (a, b) { return o[b] - o[a]; }).slice(0, n); }
+  function retroSlides(ym) {
+    var R = retroData0(ym), cur = ym === ymOf(new Date()), title = cap(monthName(ym)) + (cur ? " até agora" : ""), sl = [];
+    if (R.s < 60) {
+      sl.push({ c: 0, h: '<div class="rtK">SUA RETROSPECTIVA · ' + esc(title.toUpperCase()) + '</div><div class="rtBig sm">Ainda não há nada por aqui</div>' +
+        '<div class="rtTx">A retrospectiva conta o que você assiste a partir desta versão do Maik.Flix. Assista a alguns títulos e volte depois.</div>' });
+      return sl;
+    }
+    sl.push({ c: 3, h: '<img class="rtLogo" src="img/logo.png" alt=""><div class="rtK">SUA RETROSPECTIVA</div><div class="rtBig">' + esc(title) + "</div>" +
+      '<div class="rtTx">Perfil <b>' + esc(PROF.name) + "</b> · aperte ▶ para começar</div>" });
+    var days = Object.keys(R.d).length, maxD = 0, nd = 31, bars = "";
+    for (var d in R.d) if (R.d.hasOwnProperty(d)) maxD = Math.max(maxD, R.d[d]);
+    for (var i = 1; i <= nd; i++) { var v = R.d[pad2(i)] || 0; bars += '<i style="height:' + (v ? Math.max(6, Math.round(v / maxD * 220)) : 3) + 'px"' + (v === maxD ? ' class="max"' : "") + "></i>"; }
+    sl.push({ c: 1, h: '<div class="rtK">TEMPO DE TELA</div><div class="rtBig">' + fmtDur(R.s) + "</div>" +
+      '<div class="rtTx">em <b>' + days + (days === 1 ? " dia" : " dias") + "</b> diferentes · média de <b>" + fmtDur(R.s / Math.max(1, days)) + "</b> por dia de uso</div>" +
+      '<div class="rtBars">' + bars + '</div><div class="rtAx"><span>dia 1</span><span>dia ' + nd + "</span></div>" });
+    var tk = Object.keys(R.k).sort(function (a, b) { return R.k[b][0] - R.k[a][0]; }).slice(0, 5), cards = "";
+    tk.forEach(function (k, i) {
+      var it = unsnap(R.k[k][1]); if (!it) return;
+      cards += '<div class="rtCard"><div class="rtRk">' + (i + 1) + '</div><div class="rtPst">' + (it.logo ? '<img src="' + esc(it.logo) + '" alt="">' : "") +
+        "<span>" + esc(it.name) + '</span></div><div class="rtNm">' + esc(it.name) + '</div><div class="rtTm">' + fmtDur(R.k[k][0]) + "</div></div>";
+    });
+    if (cards) sl.push({ c: 2, h: '<div class="rtK">SEUS FAVORITOS DO MÊS</div><div class="rtBig sm">O que mais prendeu você</div><div class="rtTop">' + cards + "</div>" });
+    var hrs = R.h, per = [["madrugada", 0, 6], ["manhã", 6, 12], ["tarde", 12, 18], ["noite", 18, 24]], best = per[0], bs = -1;
+    per.forEach(function (p) { var s = 0; for (var j = p[1]; j < p[2]; j++) s += hrs[j] || 0; if (s > bs) { bs = s; best = p; } });
+    var wd = topKeys(R.w.reduce(function (o, v, j) { o[j] = v || 0; return o; }, {}), 1)[0], g = topKeys(R.g, 1)[0];
+    var tiles = '<div class="rtTile"><small>Você é da turma da</small><b>' + best[0] + "</b></div>" +
+      '<div class="rtTile"><small>Dia preferido</small><b>' + DIAS[+wd] + "</b></div>" +
+      (g ? '<div class="rtTile"><small>Gênero do mês</small><b>' + esc(g) + "</b></div>" : "") +
+      '<div class="rtTile"><small>Assistidos até o fim</small><b>' + (R.fe || 0) + (R.fe === 1 ? " episódio" : " episódios") + " · " + (R.fm || 0) + (R.fm === 1 ? " filme" : " filmes") + "</b></div>";
+    sl.push({ c: 0, h: '<div class="rtK">SEUS HÁBITOS</div><div class="rtBig sm">Do seu jeito</div><div class="rtTiles">' + tiles + "</div>" });
+    sl.push({ c: 4, h: '<img class="rtLogo" src="img/logo.png" alt=""><div class="rtBig sm">Obrigado por assistir com a gente</div>' +
+      '<div class="rtTx">' + (cur ? "O mês ainda não acabou: a retrospectiva continua contando." : "Até a próxima retrospectiva!") + "<br>Aperte OK para fechar.</div>" });
+    return sl;
+  }
+  function renderRetro() {
+    var s = RT.slides[RT.i], c = RT_COLORS[s.c % RT_COLORS.length], bg = $("rtBg");
+    bg.style.background = c[1];
+    bg.style.background = "-webkit-radial-gradient(30% 20%, circle, " + c[0] + " 0%, " + c[1] + " 55%, #07070b 100%)";
+    bg.style.background = "radial-gradient(circle at 30% 20%, " + c[0] + " 0%, " + c[1] + " 55%, #07070b 100%)";
+    $("rtBox").innerHTML = s.h;
+    $("rtBox").className = "go" + (RT.i % 2);
+    var dots = ""; for (var i = 0; i < RT.slides.length; i++) dots += "<i" + (i === RT.i ? ' class="on"' : "") + "></i>";
+    $("rtDots").innerHTML = RT.slides.length > 1 ? dots : "";
+    $("rtHint").innerHTML = RT.slides.length > 1 ? "<b>◀ ▶</b> navegar · <b>Voltar</b> fechar" : "<b>Voltar</b> fechar";
+  }
+  function openRetro(ym) {
+    previewStop();
+    RT.open = true; RT.ym = ym; RT.i = 0; RT.slides = retroSlides(ym);
+    renderRetro(); $("retro").className = "show";
+  }
+  function closeRetro() { RT.open = false; $("retro").className = ""; }
+  function retroKey(k) {
+    if (isBack(k)) { closeRetro(); return; }
+    if (k === KEY.RIGHT || k === KEY.OK || k === KEY.DOWN) { if (RT.i < RT.slides.length - 1) RT.i++; else if (k === KEY.OK) { closeRetro(); return; } }
+    else if ((k === KEY.LEFT || k === KEY.UP) && RT.i > 0) RT.i--;
+    renderRetro();
+  }
+  document.addEventListener("click", function () { if (RT.open) retroKey(KEY.RIGHT); });
 
   /* ---------------------------------------------------------
      PROTEÇÃO DE TELA — imagens dos títulos depois de alguns
@@ -3502,7 +3931,7 @@
      --------------------------------------------------------- */
   var SBC = CFG.supabase || {};
   var LOGIN_PAGE = CFG.loginPage || "https://deliafilipe.github.io/Trailers-Maik.flix/login.html";
-  var SYNC_RE = /^(?:[a-z0-9]+\/)?(?:prog:.+|mylist2|recent3|recentLive2|ratings|subPref|epKnown|newEp)$|^(?:profiles|credits)$/;
+  var SYNC_RE = /^(?:[a-z0-9]+\/)?(?:prog:.+|mylist2|recent3|recentLive2|ratings|subPref|epKnown|newEp|stats:\d{4}-\d{2}:[a-z0-9]+)$|^(?:profiles|credits)$/;
   var AC = null;
   function acReady() { return !!(SBC.url && SBC.anonKey && window.MFCrypto); }
   function acInit() {
@@ -4022,7 +4451,8 @@
     loadMsg("Abrindo…");
     dbOpen().then(function () {
       return dbGet("kv", recsKey()).then(function (r) { if (r && r.forYou) RECS = r; return dbGet("kv", "top10"); })
-        .then(function (t) { if (t && t.l) TOP = t; return dbGet("kv", "catalog"); });
+        .then(function (t) { if (t && t.l) TOP = t; return dbGet("kv", collKey()); })
+        .then(function (c) { if (c && c.rows) COLL = c; return dbGet("kv", "catalog"); });
     }).then(function (saved) {
       var hasCache = saved && saved.v === 2 && saved.src === srcId() &&
         TYPES.some(function (t) { return saved.cats && saved.cats[t] && saved.cats[t].length; });
