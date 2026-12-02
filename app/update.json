@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-02T02:33:14Z",
+  "updated": "2026-12-02T03:21:45Z",
   "apk": {
     "versionCode": 16,
     "versionName": "1.0.16",
@@ -8,17 +8,17 @@
     "notes": "Celular: destaques do início deslizam para o lado (até 6, com indicadores e avanço automático)"
   },
   "tv": {
-    "version": "1.16.0",
-    "url": "https://github.com/deliafilipe/Trailers-Maik.flix/releases/download/tv-1.16.0/com.filipe.flixtv_1.16.0_all.ipk",
-    "sha256": "6c730da7d46861bd3e9b2ae0f71c7c59e8bf99ef362e18b6fb92b63a5f749341",
-    "notes": "Player novo no estilo streaming; busca e Continuar assistindo não somem mais; busca mais rápida"
+    "version": "1.17.0",
+    "url": "https://github.com/deliafilipe/Trailers-Maik.flix/releases/download/tv-1.17.0/com.filipe.flixtv_1.17.0_all.ipk",
+    "sha256": "336917cf62938714a3b190fadf01fa33d663aac8bcad9723e4fce3e75a8d61e6",
+    "notes": "Coleções (sagas e gêneros), Especial de Natal, semelhantes, faxina da lista e retrospectiva do mês"
   },
   "samsung": {
-    "version": "1.16.0",
-    "url": "https://github.com/deliafilipe/Trailers-Maik.flix/releases/download/tv-1.16.0/MaikFlix_1.16.0_sem-assinatura.wgt",
-    "sha256": "e14604a13f9a79ab646c5648cb47c025ea2f53a617a3a5bbc94203143046fc75",
-    "project": "https://github.com/deliafilipe/Trailers-Maik.flix/releases/download/tv-1.16.0/MaikFlix-Samsung_1.16.0_projeto.zip",
-    "projectSha256": "f2dc5a7e10a21d89aec7c920e062876a80a5008f49fd3b9a132e82d923d5a823",
-    "notes": "Primeira versão para TV Samsung (Tizen); o .wgt precisa ser assinado na instalação"
+    "version": "1.17.0",
+    "url": "https://github.com/deliafilipe/Trailers-Maik.flix/releases/download/tv-1.17.0/MaikFlix_1.17.0_sem-assinatura.wgt",
+    "sha256": "f94497a197c0004ccc7174698bb5ac39dde5887dfb94d17fdb12dab9484689f9",
+    "project": "https://github.com/deliafilipe/Trailers-Maik.flix/releases/download/tv-1.17.0/MaikFlix-Samsung_1.17.0_projeto.zip",
+    "projectSha256": "91994061dbb953a3af67c1fcdec9b60fa584ce34c3e08c937753b7f4c4b7bb52",
+    "notes": "Coleções (sagas e gêneros), Especial de Natal, semelhantes, faxina da lista e retrospectiva do mês"
   }
 }
