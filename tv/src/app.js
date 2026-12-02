@@ -920,18 +920,32 @@
     var it = secItems(secs()[H.row]);
     return it ? it[H.cols[H.row] || 0] : null;
   }
+  var NAV_IC = {
+    search: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>',
+    home: '<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
+    live: '<rect x="3" y="6" width="18" height="13" rx="2"/><path d="M8 3l4 3 4-3"/>',
+    movies: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 4v16M17 4v16M3 9h4M17 9h4M3 15h4M17 15h4"/>',
+    series: '<rect x="6" y="7" width="15" height="12" rx="2"/><path d="M3 15V6a2 2 0 0 1 2-2h11"/>',
+    coll: '<rect x="3" y="3" width="8" height="8" rx="1.5"/><rect x="13" y="3" width="8" height="8" rx="1.5"/><rect x="3" y="13" width="8" height="8" rx="1.5"/><rect x="13" y="13" width="8" height="8" rx="1.5"/>',
+    mylist: '<path d="M6 3h12v18l-6-4-6 4z"/>'
+  };
+  // menu lateral: coluna de ícones; abre com os nomes quando o foco está nele
   function renderNav() {
-    var h = "";
+    var h = "", open = H.zone === "nav";
     PAGES.forEach(function (p, i) {
-      var c = "navi" + (p.icon || p.avatar ? " icon" : "") + (i === H.pageIdx ? " active" : "") + (H.zone === "nav" && i === H.navIdx ? " focus" : "");
-      h += '<div data-nav="' + i + '" class="' + c + '">' + (p.icon ? '<span class="ico-search"></span>' : p.avatar ? avatarHTML(PROF, 40) : esc(p.label)) + "</div>";
+      var c = "navi" + (i === H.pageIdx ? " active" : "") + (open && i === H.navIdx ? " focus" : "");
+      var ic = p.avatar ? avatarHTML(PROF, 44) : '<svg viewBox="0 0 24 24">' + (NAV_IC[p.id] || NAV_IC.home) + "</svg>";
+      h += '<div data-nav="' + i + '" class="' + c + '"><span class="nic">' + ic + '</span><span class="nlb">' + esc(p.id === "search" ? "Buscar" : p.avatar ? "Perfil · " + p.label : p.label) + "</span></div>";
     });
     $("navItems").innerHTML = h;
+    var hm = $("home");
+    if ((hm.className.indexOf(" navOpen") >= 0) !== (open && screen === "home")) applyHomeClass();
   }
   function applyHomeClass() {
     var p = page(), c = "screen" + (screen === "home" ? " active" : "");
     if (p && p.id === "search") c += " searching st-top";
     else { c += H.zone === "rows" ? " st-browse" : " st-top"; if (!hasHero()) c += " nohero"; }
+    if (H.zone === "nav" && screen === "home") c += " navOpen";
     $("home").className = c;
   }
   function clearRows() { $("rows").innerHTML = ""; H.rowEls = {}; }
@@ -1535,17 +1549,18 @@
     if (H.zone === "search") return searchKey(k);
     return rowsKey(k);
   }
+  function openNav() { H.zone = "nav"; H.navIdx = H.pageIdx; renderNav(); renderHeroBtns(); renderSearchFocus(); refreshHome(); }
   function navKey(k) {
-    if (k === KEY.LEFT || k === KEY.RIGHT) {
-      var n = H.navIdx + (k === KEY.RIGHT ? 1 : -1);
+    if (k === KEY.UP || k === KEY.DOWN) {
+      var n = H.navIdx + (k === KEY.DOWN ? 1 : -1);
       if (n < 0 || n >= PAGES.length) return;
       H.navIdx = n; renderNav();
       clearTimeout(H.navT);
       if (PAGES[n].id === "profile") return;                 // perfil só abre com OK
       H.navT = setTimeout(function () { if (H.navIdx !== H.pageIdx) setPage(H.navIdx); }, 300);
-    } else if (k === KEY.DOWN || k === KEY.OK) {
+    } else if (k === KEY.RIGHT || k === KEY.OK) {
       clearTimeout(H.navT);
-      if (PAGES[H.navIdx].id === "profile") { showProfiles("nav"); return; }
+      if (PAGES[H.navIdx].id === "profile") { if (k === KEY.OK) showProfiles("nav"); return; }
       if (H.navIdx !== H.pageIdx) setPage(H.navIdx);
       if (page().id === "search") { H.zone = "search"; S.zone = "kbd"; renderNav(); renderSearchFocus(); return; }
       if (hasHero()) { H.zone = "hero"; H.heroBtn = 0; }
@@ -1559,9 +1574,8 @@
   function heroKey(k) {
     var f = page().featured, n = H.heroBtns.length;
     if (k === KEY.LEFT) {
-      if (H.heroBtn > 0) H.heroBtn--;
-      else if (f.length > 1) { H.heroIdx = (H.heroIdx - 1 + f.length) % f.length; renderHero(); }
-      renderHeroBtns();
+      if (H.heroBtn > 0) { H.heroBtn--; renderHeroBtns(); }
+      else { openNav(); return; }                             // ◀ no 1º botão abre o menu lateral
     } else if (k === KEY.RIGHT) {
       if (H.heroBtn < n - 1) H.heroBtn++;
       else if (f.length > 1) { H.heroIdx = (H.heroIdx + 1) % f.length; renderHero(); }
@@ -1579,7 +1593,7 @@
     var SE = secs(), s = SE[H.row];
     if (!s) return;
     var items = secItems(s) || [], col = H.cols[H.row] || 0;
-    if (k === KEY.LEFT) { if (col > 0) { H.cols[H.row] = col - 1; afterMove(); } }
+    if (k === KEY.LEFT) { if (col > 0) { H.cols[H.row] = col - 1; afterMove(); } else openNav(); }
     else if (k === KEY.RIGHT) { if (col < items.length - 1) { H.cols[H.row] = col + 1; afterMove(); } }
     else if (k === KEY.UP) { if (H.row > 0) { H.row--; afterMove(); } else goTop(); }
     else if (k === KEY.DOWN) { if (H.row < SE.length - 1) { H.row++; afterMove(); } }
@@ -2000,7 +2014,7 @@
     if (S.zone === "kbd") {
       if (k === KEY.UP) { if (S.r > 0) S.r--; else { H.zone = "nav"; H.navIdx = H.pageIdx; renderNav(); } }
       else if (k === KEY.DOWN) { if (S.r < 6) { S.r++; if (S.r === 6) S.c = (S.c >> 1) * 2; } }
-      else if (k === KEY.LEFT) { if (S.r === 6) { if (S.c >= 2) S.c -= 2; } else if (S.c > 0) S.c--; }
+      else if (k === KEY.LEFT) { if (S.r === 6 ? S.c < 2 : S.c === 0) { H.zone = "nav"; H.navIdx = H.pageIdx; renderNav(); } else if (S.r === 6) S.c -= 2; else S.c--; }
       else if (k === KEY.RIGHT) {
         var atEnd = S.r === 6 ? S.c >= 4 : S.c >= 5;
         if (atEnd) { if (S.results.length) { S.zone = "res"; S.ri = 0; } }
@@ -2176,11 +2190,14 @@
     row("Classificação", d && d.cert ? certChip(d.cert) : "");
     row("Título original", d && d.orig && norm(d.orig) !== norm(it.name) ? esc(d.orig) : "");
     row(it.type === "series" ? "Canal" : "Produção", d && d.studio ? esc(d.studio) : "");
-    row("Nota", it.rating ? "★ " + Number(it.rating).toFixed(1) : "");
     row("Versões", esc(qNames(it).join(" · ")));
     row("Na sua lista", esc(it.group || ""));
     var cast = d ? (d.castC || (d.cast || []).map(function (n) { return [n, ""]; })) : [];
-    var ch = cast.slice(0, 12).map(function (c) { return '<div class="ifC"><b>' + esc(c[0]) + "</b>" + (c[1] ? "<span>" + esc(c[1]) + "</span>" : "") + "</div>"; }).join("");
+    var ch = cast.slice(0, 9).map(function (c) {
+      var ini = String(c[0] || "?").split(/\s+/).map(function (w) { return w.charAt(0); }).slice(0, 2).join("").toUpperCase();
+      var ph = '<div class="ifP"><i>' + esc(ini) + "</i>" + (c[2] ? '<img decoding="async" src="' + TMDB_IMG + "w185" + esc(c[2]) + '" alt="">' : "") + "</div>";
+      return '<div class="ifC">' + ph + '<div class="ifN"><b>' + esc(c[0]) + "</b>" + (c[1] ? "<span>" + esc(c[1]) + "</span>" : "") + "</div></div>";
+    }).join("");
     var empty = !hasTmdb() || d || D.detDone ? "Sem informação de elenco" : "Carregando…";
     $("dInfoTab").innerHTML = '<div class="ifCol"><div class="ifH">Elenco</div>' + (ch ? '<div class="ifCast">' + ch + "</div>" : '<div class="ifEmpty">' + empty + "</div>") +
       '</div><div class="ifCol r"><div class="ifH">Sobre</div>' + rows.join("") + "</div>";
@@ -2289,13 +2306,13 @@
   function tmDetails(it) {
     return tmIdOf(it).then(function (id) {
       if (!id) return null;
-      var tv = it.type === "series", k = "det2:" + (tv ? "tv:" : "mv:") + id;
+      var tv = it.type === "series", k = "det3:" + (tv ? "tv:" : "mv:") + id;
       return dbGet("tm", k).then(function (c) {
         if (c && Date.now() - c.ts < 14 * 86400000) return c.d;
         return tmGet((tv ? "/tv/" : "/movie/") + id, { append_to_response: tv ? "aggregate_credits,content_ratings" : "credits,release_dates" }).then(function (r) {
           var cred = tv ? r.aggregate_credits : r.credits, d = { cast: [], crew: "", cert: "", rt: 0 };
           d.cast = ((cred && cred.cast) || []).slice(0, 6).map(function (c) { return c.name; });
-          d.castC = ((cred && cred.cast) || []).slice(0, 12).map(function (c) { return [c.name, c.character || (c.roles && c.roles[0] && c.roles[0].character) || ""]; });
+          d.castC = ((cred && cred.cast) || []).slice(0, 12).map(function (c) { return [c.name, c.character || (c.roles && c.roles[0] && c.roles[0].character) || "", c.profile_path || ""]; });
           d.genres = (r.genres || []).map(function (g) { return g.name; }).slice(0, 4);
           d.date = (tv ? r.first_air_date : r.release_date) || "";
           d.orig = (tv ? r.original_name : r.original_title) || "";
@@ -4485,7 +4502,7 @@
     var a = f.a, v = f.v;
     if (DLG.open) { if (a === "data-dl" && DLG.idx !== v) { DLG.idx = v; renderDlg(); } return; }
     if (screen === "home") {
-      if (a === "data-nav" && H.zone !== "rows" && (H.zone !== "nav" || H.navIdx !== v)) { H.zone = "nav"; H.navIdx = v; renderNav(); renderHeroBtns(); renderSearchFocus(); }
+      if (a === "data-nav" && (H.zone !== "nav" || H.navIdx !== v)) { var wasRows = H.zone === "rows"; H.zone = "nav"; H.navIdx = v; renderNav(); renderHeroBtns(); renderSearchFocus(); if (wasRows) refreshHome(); }
       else if (a === "data-hb" && H.zone !== "rows" && (H.zone !== "hero" || H.heroBtn !== v)) { H.zone = "hero"; H.heroBtn = v; renderNav(); renderHeroBtns(); }
       else if (a === "data-sk" && H.zone !== "rows") { var t2 = {}; kbRC(v, t2); if (H.zone !== "search" || S.zone !== "kbd" || S.r !== t2.r || S.c !== t2.c) { H.zone = "search"; S.zone = "kbd"; S.r = t2.r; S.c = t2.c; renderNav(); renderSearchFocus(); } }
     } else if (screen === "detail") {
