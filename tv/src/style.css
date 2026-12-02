@@ -788,3 +788,9 @@ body.ptr .navi:hover, body.ptr .btn:hover, body.ptr .key:hover, body.ptr .pill:h
 .card.focus { box-shadow: none; }
 .card:after { -webkit-transition: none; transition: none; }
 .card .cimg, .card.chan .lw img { -webkit-transition: none; transition: none; }
+
+/* menu lateral: ícone e nome posicionados de forma fixa (alguns navegadores de TV desalinhavam o ícone) */
+.navi .nic { position: absolute; left: 0; top: 0; width: 84px; height: 72px; line-height: 0; }
+.navi .nic svg { display: block; position: absolute; left: 25px; top: 19px; width: 34px; height: 34px; margin: 0; }
+.navi .nic .av { position: absolute; left: 20px; top: 14px; margin: 0; }
+.navi .nlb { position: absolute; left: 92px; top: 0; height: 72px; line-height: 72px; }
