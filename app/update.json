@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-02T03:21:45Z",
+  "updated": "2026-12-02T03:36:30Z",
   "apk": {
     "versionCode": 16,
     "versionName": "1.0.16",
@@ -8,17 +8,17 @@
     "notes": "Celular: destaques do início deslizam para o lado (até 6, com indicadores e avanço automático)"
   },
   "tv": {
-    "version": "1.17.0",
-    "url": "https://github.com/deliafilipe/Trailers-Maik.flix/releases/download/tv-1.17.0/com.filipe.flixtv_1.17.0_all.ipk",
-    "sha256": "336917cf62938714a3b190fadf01fa33d663aac8bcad9723e4fce3e75a8d61e6",
-    "notes": "Coleções (sagas e gêneros), Especial de Natal, semelhantes, faxina da lista e retrospectiva do mês"
+    "version": "1.18.0",
+    "url": "https://github.com/deliafilipe/Trailers-Maik.flix/releases/download/tv-1.18.0/com.filipe.flixtv_1.18.0_all.ipk",
+    "sha256": "f859c24d4cea07c7978a91fb642fc64f082b137f5b7f9ed731bdb349533bfeba",
+    "notes": "Selos DUB/LEG/4K, detalhes com abas (Episódios, Semelhantes, Detalhes com elenco) e saudação no Início"
   },
   "samsung": {
-    "version": "1.17.0",
-    "url": "https://github.com/deliafilipe/Trailers-Maik.flix/releases/download/tv-1.17.0/MaikFlix_1.17.0_sem-assinatura.wgt",
-    "sha256": "f94497a197c0004ccc7174698bb5ac39dde5887dfb94d17fdb12dab9484689f9",
-    "project": "https://github.com/deliafilipe/Trailers-Maik.flix/releases/download/tv-1.17.0/MaikFlix-Samsung_1.17.0_projeto.zip",
-    "projectSha256": "91994061dbb953a3af67c1fcdec9b60fa584ce34c3e08c937753b7f4c4b7bb52",
-    "notes": "Coleções (sagas e gêneros), Especial de Natal, semelhantes, faxina da lista e retrospectiva do mês"
+    "version": "1.18.0",
+    "url": "https://github.com/deliafilipe/Trailers-Maik.flix/releases/download/tv-1.18.0/MaikFlix_1.18.0_sem-assinatura.wgt",
+    "sha256": "f7cdb4241109f4ccebc6dcab48c00cc54c443cf21ab4f604fd61f5dee96e96f4",
+    "project": "https://github.com/deliafilipe/Trailers-Maik.flix/releases/download/tv-1.18.0/MaikFlix-Samsung_1.18.0_projeto.zip",
+    "projectSha256": "2c24ae7bb8e7ea164d795bc8ec9e6da2a2468a74380a96ddadd704d993da673d",
+    "notes": "Selos DUB/LEG/4K, detalhes com abas (Episódios, Semelhantes, Detalhes com elenco) e saudação no Início"
   }
 }
