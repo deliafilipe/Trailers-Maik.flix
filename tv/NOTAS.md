@@ -1,4 +1,5 @@
 TVs LG (webOS) e Samsung (Tizen).
 
-- Recomendações que reagem na hora: curtiu (👍), viu o trailer ou abriu um título pela busca? Ao voltar ao Início aparece "Porque você curtiu / viu o trailer de / pesquisou …" logo abaixo de Continuar assistindo (vale por 3 dias)
-- Etiquetas nos cards e no destaque dizendo por que o título está ali: Novo episódio, Top 10 (com a posição), Novidade / Chegou esta semana, Pra você, Aclamado
+- Aba Coleções agora fica sempre no menu. Enquanto está sendo montada, mostra o andamento ("Lendo o seu catálogo… 40%")
+- Corrigido: na primeira vez, se o catálogo ainda estava baixando, as coleções só eram montadas 30 minutos depois. Agora começam assim que o catálogo termina
+- A aba Coleções mostra a versão do app instalada, para conferir a atualização

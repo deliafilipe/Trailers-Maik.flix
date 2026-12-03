@@ -604,6 +604,7 @@
     idleStatus();
     if (wasForce) toast("Catálogo atualizado · " + fmtN(total) + " itens");
     pagesDirty = true; scheduleRebuild();
+    if (CAT.ts && typeof scheduleBg === "function") scheduleBg(6000);   // catálogo novo: monta as coleções logo
   }
 
   /* ---------------------------------------------------------
@@ -855,7 +856,7 @@
       if (newSeries.length >= 5) sv.push(hub("Atualizadas recentemente", "poster", newSeries));
       PAGES.push({ id: "series", label: "Séries", sections: sv.concat(catSections("series", "poster")), featured: featuredFrom(["series"]) });
     }
-    if (cr.sagas.length || cr.genres.length || cr.natal) {
+    if (CAT && (catSections("movie", "poster").length || catSections("series", "poster").length)) {   // sempre no menu; vazia mostra o progresso
       var cl = [], cf = [];
       if (cr.natal && natalSeason()) cl.push(hub("Especial de Natal", "poster", cr.natal));
       cr.sagas.forEach(function (x) { cl.push(hub(x.t, "poster", x.l, { sub: "Saga" })); cf.push(x.l[x.l.length - 1]); });
@@ -975,10 +976,25 @@
     if (p.id !== "search" && !secs().length) {
       el.innerHTML = p.id === "mylist"
         ? "Sua lista está vazia.<br>Nos detalhes de um filme ou série escolha <b>Minha Lista</b>,<br>ou aperte o botão <b style=\"color:#e3c400\">amarelo</b> sobre qualquer título ou canal."
+        : p.id === "coll" ? collMsg()
         : "Nada por aqui ainda.";
       el.className = "show";
     } else el.className = "";
   }
+  // aba Coleções vazia: mostra em que pé está a montagem (e começa se ainda não começou)
+  function collMsg() {
+    var st = COLL_ST, ver = UPD.mine ? '<br><span class="hint">Maik.Flix ' + esc(UPD.mine) + "</span>" : "";
+    if (!CAT || !CAT.ts) return 'Montando as suas coleções<br><b>Esperando o catálogo terminar de baixar…</b><br><span class="hint">Elas aparecem aqui assim que a lista estiver completa.</span>' + ver;
+    if (!collRunning && (st.phase === "" || COLL.basis !== collBasis())) { st.phase = "idx"; setTimeout(function () { computeColl(true); }, 0); }
+    if (collRunning || st.phase === "idx") {
+      var what = st.phase === "scan" ? "Separando sagas e gêneros…" : st.phase === "tmdb" ? "Buscando os gêneros no TMDB…" : "Lendo o seu catálogo… " + Math.round((SIDX_PCT || 0) * 100) + "%";
+      return "Montando as suas coleções<br><b>" + what + '</b><br><span class="hint">Só na primeira vez. Deixe a TV parada nesta tela que fica pronto mais rápido.</span>' + ver;
+    }
+    return "Não encontrei sagas nem gêneros no seu catálogo" + (st.n ? " (" + st.n + " títulos lidos)" : "") + '.<br><span class="hint">As coleções usam o nome dos títulos (Harry Potter, Vingadores…) e das categorias (Terror, Comédia…).</span>' + ver;
+  }
+  setInterval(function () {                                 // atualiza o progresso enquanto a aba vazia está aberta
+    if (screen === "home" && page() && page().id === "coll" && !secs().length) emptyCheck();
+  }, 1500);
 
   // ---- destaque ----
   function kickerOf(it) { return it.type === "live" ? "Canal ao vivo" : it.type === "series" ? "Série" : "Filme"; }
@@ -1707,6 +1723,7 @@
       if (j < n) setTimeout(function () { idleWait(run); }, 0); else done();
     })();
   }
+  var SIDX_PCT = 0;
   function buildIndex(onDone) {
     if (SIDX) { SIDX_LAST = Date.now(); return onDone(); }
     if (SIDX_BUILD) { SIDX_BUILD.push(onDone); return; }
@@ -1720,6 +1737,7 @@
       }, function () { setTimeout(function () { idleWait(next); }, 0); });
     }
     function next() {
+      SIDX_PCT = jobs.length ? i / jobs.length : 1;
       if (i >= jobs.length) {
         SIDX = list; SIDX_LAST = Date.now();
         var cbs = SIDX_BUILD; SIDX_BUILD = null;
@@ -3607,7 +3625,7 @@
     [80, "Séries policiais", /crime|policia/], [10759, "Séries de ação e aventura", /acao|action|aventura|adventure/],
     [10765, "Séries de ficção e fantasia", /ficcao|sci-?fi|fantasia|fantasy/], [9648, "Séries de mistério", /misterio|mystery/],
     [16, "Animações e animes", /anima|anime|desenho/], [99, "Séries documentais", /document/], [10764, "Reality shows", /reality/]];
-  var COLL = { ts: 0, basis: "", rows: [] }, collRunning = false;
+  var COLL = { ts: 0, basis: "", rows: [] }, collRunning = false, COLL_ST = { phase: "", at: 0, n: 0 };
   function collKey() { return "coll" + (PROF.kids ? ":k" : ""); }
   function collBasis() { return "v1|" + ((CAT && CAT.ts) || 0) + "|" + (PROF.kids ? 1 : 0); }
   function natalSeason() { var d = new Date(), m = d.getMonth(), day = d.getDate(); return (m === 10 && day >= 15) || m === 11 || (m === 0 && day <= 6); }
@@ -3658,14 +3676,16 @@
     if (collRunning || !CAT || !CAT.ts) return Promise.resolve();
     var basis = collBasis();
     if (!force && COLL.basis === basis && Date.now() - COLL.ts < 3 * 86400000) return Promise.resolve();
-    collRunning = true;
+    collRunning = true; COLL_ST.phase = "idx"; COLL_ST.at = Date.now();
     var fr = FRANCH.map(function () { return []; }), gm = MGEN.map(function () { return []; }), gs = SGEN.map(function () { return []; });
     return new Promise(function (res) { buildIndex(res); }).then(function () {
       var list = SIDX || [];
+      COLL_ST.phase = "scan"; COLL_ST.n = 0;
       return new Promise(function (res) {
         sliced(list.length, function (i) {
           var e = list[i];
           if (e.t === "live" || !catOk(e.t, e.c)) return;
+          COLL_ST.n++;
           var cn = norm(CATNAME[e.t + ":" + e.c] || "");
           if (FRANCH_ANY.test(e.n) || /\bnatal|christmas/.test(cn)) {
             for (var f = 0; f < FRANCH.length; f++) if (FRANCH[f].re.test(e.n) || (FRANCH[f].cat && FRANCH[f].cat.test(cn))) fr[f].push(e);
@@ -3676,6 +3696,7 @@
       });
     }).then(function () {
       publish([[], []], true);                               // coleções aparecem já, só com o catálogo
+      COLL_ST.phase = "tmdb";
       if (!hasTmdb()) return [[], []];
       var mv = [], tv = [], t0 = Date.now();
       return withMap().then(function () {
@@ -3692,7 +3713,7 @@
         }
         return next();
       });
-    }).then(function (tm) { publish(tm, false); collRunning = false; }).then(null, function () { collRunning = false; });
+    }).then(function (tm) { publish(tm, false); collRunning = false; COLL_ST.phase = "done"; }).then(null, function () { collRunning = false; COLL_ST.phase = "done"; });
     function publish(tm, partial) {
       var rows = [];
       FRANCH.forEach(function (f, i) {
