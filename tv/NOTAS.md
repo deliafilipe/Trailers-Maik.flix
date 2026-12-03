@@ -1,5 +1,4 @@
 TVs LG (webOS) e Samsung (Tizen).
 
-- Player: removido o botão "Minha Lista"
-- Player: o tempo à direita da barra agora mostra quanto falta (antes mostrava a duração total)
-- Player: botões em foco sem efeito de zoom (o texto ficava borrado em algumas TVs)
+- Recomendações que reagem na hora: curtiu (👍), viu o trailer ou abriu um título pela busca? Ao voltar ao Início aparece "Porque você curtiu / viu o trailer de / pesquisou …" logo abaixo de Continuar assistindo (vale por 3 dias)
+- Etiquetas nos cards e no destaque dizendo por que o título está ali: Novo episódio, Top 10 (com a posição), Novidade / Chegou esta semana, Pra você, Aclamado

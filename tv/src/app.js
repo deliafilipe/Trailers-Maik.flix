@@ -379,7 +379,7 @@
     RECENT = pstore("recent3") || [];
     RECENT_LIVE = pstore("recentLive2") || [];
     RECS = { ts: 0, basis: "", forYou: [], because: [] };
-    RATE = pstore("ratings") || {}; NEWEP = pstore("newEp") || {}; UPC = (pstore("upc") || {}).l || [];
+    RATE = pstore("ratings") || {}; NEWEP = pstore("newEp") || {}; INT = pstore("interest") || []; UPC = (pstore("upc") || {}).l || [];
     return dbGet("kv", recsKey()).then(function (r) { if (r && r.forYou) RECS = r; return dbGet("kv", collKey()); })
       .then(function (c) { COLL = c && c.rows ? c : { ts: 0, basis: "", rows: [] }; });
   }
@@ -799,6 +799,8 @@
     // ---- Início ----
     var home = [];
     if (CONT_LIST.length) home.push(hub("Continuar assistindo", "wide", contOf(), { cont: true }));
+    var intRows = interestRows(), intKeys = {};
+    intRows.forEach(function (r) { intKeys[r.k] = 1; home.push(hub(r.t, "poster", r.items)); });
     var top10 = TOP.l.map(unsnap).filter(function (i) { return i && catOk(i.type, i.cat); });
     if (top10.length >= 3) home.push(hub("Em alta esta semana", "top", top10.slice(0, 10)));
     var newEps = Object.keys(NEWEP).map(function (k) { return FAV[k] ? unsnap(FAV[k].s) : null; }).filter(Boolean);
@@ -808,8 +810,9 @@
     if (forYou.length >= 4) home.push(hub("Recomendados para você", "poster", forYou));
     if (favVod.length) home.push(hub("Minha Lista", "poster", favVod));
     (RECS.because || []).forEach(function (b) {
+      if (b.k && intKeys[b.k]) return;
       var l = (b.items || []).map(unsnap).filter(Boolean);
-      if (l.length >= 4) home.push(hub("Porque você assistiu " + b.t, "poster", l));
+      if (l.length >= 4) home.push(hub((b.liked ? "Porque você curtiu " : "Porque você assistiu ") + b.t, "poster", l));
     });
     var newAll = newMovies.concat(newSeries).sort(byAdded).slice(0, 30);
     if (newAll.length >= 5) home.push(hub("Novidades", "poster", newAll));
@@ -980,8 +983,35 @@
   // ---- destaque ----
   function kickerOf(it) { return it.type === "live" ? "Canal ao vivo" : it.type === "series" ? "Série" : "Filme"; }
   function kickerHTML(it, badge) {
-    var b = badge || (NEWEP[it.key] ? "Novo episódio" : it.isNew ? "Novidade" : "");
-    return esc(kickerOf(it)) + (b ? '<span class="kb">' + esc(b) + "</span>" : "");
+    var tg = badge ? null : tagOf(it), b = badge || (tg ? tg[1] : "");
+    return esc(kickerOf(it)) + (b ? '<span class="kb' + (tg ? " t-" + tg[2] : "") + '">' + esc(b) + "</span>" : "");
+  }
+  // ---- etiquetas de contexto: por que este título está aqui (como a Netflix) ----
+  var TOPRANK = {}, TOPRANK_TS = -1, FORYOU = {}, FORYOU_TS = -1;
+  function topRank(it) {
+    if (TOPRANK_TS !== TOP.ts) { TOPRANK = {}; TOP.l.forEach(function (sn, i) { var x = unsnap(sn); if (x && i < 10) TOPRANK[x.key] = i + 1; }); TOPRANK_TS = TOP.ts; }
+    return TOPRANK[it.key] || 0;
+  }
+  function forYouHas(it) {
+    if (FORYOU_TS !== RECS.ts) { FORYOU = {}; (RECS.forYou || []).slice(0, 20).forEach(function (sn) { var x = unsnap(sn); if (x) FORYOU[x.key] = 1; }); FORYOU_TS = RECS.ts; }
+    return !!FORYOU[it.key];
+  }
+  function addedRecent(it) {
+    var a = it.added || 0; if (!a) return false;
+    if (a < 1e12) a *= 1000;
+    var age = Date.now() - a;
+    return age < 7 * 86400000 && age > -86400000;
+  }
+  // [texto curto do card, texto do destaque, cor]
+  function tagOf(it) {
+    if (!it || !it.key || it.type === "live" || it.type === "mood" || it.retro) return null;
+    if (NEWEP[it.key]) return ["NOVO EP.", "Novo episódio", "ep"];
+    var r = topRank(it);
+    if (r) return ["TOP 10", "Top 10 · nº " + r + " esta semana", "top"];
+    if (it.isNew || addedRecent(it)) return ["NOVIDADE", "Chegou esta semana", "new"];
+    if (forYouHas(it)) return ["PRA VOCÊ", "Combina com você", "you"];
+    if ((it.rating || 0) >= 8.3) return ["ACLAMADO", "Aclamado · nota " + (Math.round(it.rating * 10) / 10).toFixed(1), "acl"];
+    return null;
   }
   function genreNames(it) {
     var names = GENRES[it.type === "series" ? "tv" : "movie"], out = [];
@@ -1490,8 +1520,8 @@
     }
     h = '<div class="ph"><span>' + esc(it.name) + (it.year ? "<small>" + it.year + "</small>" : "") + "</span></div>";
     if (it.logo) h += '<img decoding="async" class="cimg" src="' + esc(it.logo) + '">';
-    if (NEWEP[it.key]) h += '<div class="tag">NOVO EP.</div>';
-    else if (it.isNew) h += '<div class="tag">NOVO</div>';
+    var tg = tagOf(it);
+    if (tg) h += '<div class="tag t-' + tg[2] + '">' + tg[0] + "</div>";
     h += qBadges(it);
     var pf = it.type === "movie" ? movieProg(it) : (CONT[it.key] && CONT[it.key].p) || 0;
     if (pf) h += progBar(pf);
@@ -1603,6 +1633,7 @@
     if (it.type === "mood") return openMood(it);
     if (it.type === "live") return playLive(it, screen, s ? secItems(s) : null);
     if (s && s.cont && it.type === "movie") { var c = CONT[it.key]; return playVod(it, it.url, it.name, c ? c.t : 0, null, screen); }
+    if (screen === "home" && page() && page().id === "search") noteInterest(it, "search");
     openDetail(it, true);
   }
   function playPrimary(it, from) {
@@ -1849,6 +1880,36 @@
     RECENT.forEach(function (e) { if (k.length < 3 && !seen[e.k] && seedOk(e)) { seen[e.k] = 1; k.push(e.k); } });
     return k.join("|") + "#" + likedSeeds().join("|") + "#" + Object.keys(RATE).length;
   }
+  // interesses do momento: curtiu, viu o trailer ou pesquisou → fileira de parecidos logo na volta ao Início
+  var INT = pstore("interest") || [];
+  var INT_WHY = { like: "Porque você curtiu ", trailer: "Porque você viu o trailer de ", search: "Porque você pesquisou " };
+  var INT_TTL = 3 * 86400000;
+  function noteInterest(it, why) {
+    if (!it || !it.key || it.type === "live" || it.type === "mood" || it.retro || !hasTmdb()) return;
+    var now = Date.now();
+    INT = INT.filter(function (e) { return e.k !== it.key && now - e.ts < INT_TTL; });
+    var e = { k: it.key, n: it.name, s: snap(it), why: why, ts: now, items: [] };
+    INT.unshift(e); INT = INT.slice(0, 3);
+    pstore("interest", INT);
+    recsFor(it, 12).then(function (l) {
+      if (INT.indexOf(e) < 0) return;
+      e.items = l.map(snap); pstore("interest", INT);
+      if (l.length >= 4) { pagesDirty = true; scheduleRebuild(); }
+    }, function () {});
+  }
+  function dropInterest(key) {
+    var n = INT.length; INT = INT.filter(function (e) { return e.k !== key; });
+    if (INT.length !== n) { pstore("interest", INT); pagesDirty = true; scheduleRebuild(); }
+  }
+  function interestRows() {
+    var now = Date.now(), out = [];
+    INT.forEach(function (e) {
+      if (out.length >= 2 || now - e.ts > INT_TTL || (RATE[e.k] && RATE[e.k].v < 0)) return;
+      var l = (e.items || []).map(unsnap).filter(function (x) { return x && catOk(x.type, x.cat); });
+      if (l.length >= 4) out.push({ k: e.k, t: (INT_WHY[e.why] || "Porque você gostou de ") + e.n, items: l });
+    });
+    return out;
+  }
   function scheduleRecs(delay) {
     clearTimeout(recsT);
     recsT = setTimeout(function () {
@@ -1883,7 +1944,7 @@
       });
       var forYou = Object.keys(score).sort(function (a, b) { return score[b] - score[a]; }).slice(0, 30).map(function (k) { return snap(byKey[k]); });
       var because = results.filter(function (r) { return r.items.length >= 4; }).slice(0, 2)
-        .map(function (r) { return { t: r.seed.name, items: r.items.map(snap) }; });
+        .map(function (r) { return { t: r.seed.name, k: r.seed.key, liked: !!r.seed._liked, items: r.items.map(snap) }; });
       RECS = { ts: Date.now(), basis: basis, forYou: forYou, because: because };
       dbPut("kv", recsKey(), RECS);
       pagesDirty = true; scheduleRebuild();
@@ -2355,7 +2416,7 @@
     b.push({ label: fav ? "Na Minha Lista" : "Minha Lista", icon: fav ? ICO.check : ICO.plus, sub: true, act: function () { toggleFav(it); } });
     b.push({ label: "", icon: ICO.up, sub: true, cls: "ico" + (rv > 0 ? " up" : ""), act: function () { rateItem(it, 1); } });
     b.push({ label: "", icon: ICO.down, sub: true, cls: "ico" + (rv < 0 ? " down" : ""), act: function () { rateItem(it, -1); } });
-    if (D.trailer) { var tk = D.trailer; b.push({ label: "Trailer", icon: ICO.film, sub: true, act: function () { previewStop(); launchYouTube(tk); } }); }
+    if (D.trailer) { var tk = D.trailer; b.push({ label: "Trailer", icon: ICO.film, sub: true, act: function () { previewStop(); noteInterest(D.it, "trailer"); launchYouTube(tk); } }); }
     if (BAD[it.key] && BAD[it.key].n >= 2) b.push({ label: "Mostrar de novo", icon: ICO.restart, sub: true, act: function () { clearBad(it); toast("Voltou para a lista"); renderDetailBtns(); } });
     D.btns = b;
     if (D.btn >= b.length) D.btn = b.length - 1;
@@ -3425,6 +3486,7 @@
     else { RATE[it.key] = { v: v, ts: Date.now(), s: snap(it) }; toast(v > 0 ? "Você gostou · vamos sugerir parecidos" : "Entendido · não vamos sugerir parecidos"); }
     pstore("ratings", RATE);
     RECS.basis = ""; scheduleRecs(4000);
+    if (RATE[it.key] && RATE[it.key].v > 0) noteInterest(it, "like"); else dropInterest(it.key);
     renderDetailBtns();
   }
   function followedSeries() {
