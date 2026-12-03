@@ -1,5 +1,5 @@
 TVs LG (webOS) e Samsung (Tizen).
 
-- Aba Coleções agora fica sempre no menu. Enquanto está sendo montada, mostra o andamento ("Lendo o seu catálogo… 40%")
-- Corrigido: na primeira vez, se o catálogo ainda estava baixando, as coleções só eram montadas 30 minutos depois. Agora começam assim que o catálogo termina
-- A aba Coleções mostra a versão do app instalada, para conferir a atualização
+- Coleções com registro: o que cada categoria rendeu (sagas, gêneros) fica salvo na TV. Quando o catálogo atualiza, só as categorias que mudaram são lidas de novo; as outras vêm do registro. A aba abre na hora e a atualização leva segundos
+- As listas de gênero do TMDB ficam guardadas por 14 dias (antes 5)
+- A montagem mostra o andamento por categoria ("Lendo as categorias… 12 de 70")

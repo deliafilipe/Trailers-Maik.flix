@@ -98,8 +98,11 @@
     withA.sort(function (a, b) { return b.a - a.a; });
     return withA.slice(0, 40).map(function (o) { return { c: cat, o: o }; });
   }
+  // assinatura curta do conteúdo: muda só se a categoria mudar
+  function sig(s) { var h = 5381, i = s.length; while (i) h = (h * 33) ^ s.charCodeAt(--i); return (h >>> 0).toString(36) + s.length.toString(36); }
   function emitCat(post, job, type, cat, list, mism) {
-    post({ cmd: "cat", job: job, type: type, cat: cat, n: list.length, j: JSON.stringify(list), x: JSON.stringify(keysOf(list)),
+    var j = JSON.stringify(list);
+    post({ cmd: "cat", job: job, type: type, cat: cat, n: list.length, j: j, h: sig(j), x: JSON.stringify(keysOf(list)),
       top: type === "live" ? [] : topAdded(cat, list), mism: mism || 0 });
   }
 

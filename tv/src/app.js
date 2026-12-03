@@ -569,7 +569,7 @@
     if (!m.n && e && e.n > 0 && !e.z) { e.z = 1; return; }
     if (e) delete e.z;
     dbPut("cat", k, { ts: now, n: m.n, j: m.j, x: m.x });
-    if (e) { e.n = m.n; e.ts = now; }
+    if (e) { e.n = m.n; e.ts = now; e.h = m.h || 0; }       // h = assinatura do conteúdo (coleções só releem o que mudou)
     // "Adicionados recentemente": mantém os 40 mais novos de cada tipo
     if (t !== "live" && CAT.recent[t]) {
       var hadRecent = CAT.recent[t].length > 0;
@@ -985,12 +985,13 @@
   function collMsg() {
     var st = COLL_ST, ver = UPD.mine ? '<br><span class="hint">Maik.Flix ' + esc(UPD.mine) + "</span>" : "";
     if (!CAT || !CAT.ts) return 'Montando as suas coleções<br><b>Esperando o catálogo terminar de baixar…</b><br><span class="hint">Elas aparecem aqui assim que a lista estiver completa.</span>' + ver;
-    if (!collRunning && (st.phase === "" || COLL.basis !== collBasis())) { st.phase = "idx"; setTimeout(function () { computeColl(true); }, 0); }
+    if (!collRunning && st.phase === "") { st.phase = "idx"; setTimeout(function () { computeColl(false); if (!collRunning) st.phase = "done"; }, 0); }
     if (collRunning || st.phase === "idx") {
-      var what = st.phase === "scan" ? "Separando sagas e gêneros…" : st.phase === "tmdb" ? "Buscando os gêneros no TMDB…" : "Lendo o seu catálogo… " + Math.round((SIDX_PCT || 0) * 100) + "%";
+      var what = st.phase === "scan" && st.todo ? "Lendo as categorias… " + st.done + " de " + st.todo : st.phase === "tmdb" ? "Buscando os gêneros no TMDB…" : "Preparando…";
       return "Montando as suas coleções<br><b>" + what + '</b><br><span class="hint">Só na primeira vez. Deixe a TV parada nesta tela que fica pronto mais rápido.</span>' + ver;
     }
-    return "Não encontrei sagas nem gêneros no seu catálogo" + (st.n ? " (" + st.n + " títulos lidos)" : "") + '.<br><span class="hint">As coleções usam o nome dos títulos (Harry Potter, Vingadores…) e das categorias (Terror, Comédia…).</span>' + ver;
+    var nT = 0; ["movie", "series"].forEach(function (t) { (CAT.cats[t] || []).forEach(function (c) { nT += c.n || 0; }); });
+    return "Não encontrei sagas nem gêneros no seu catálogo" + (nT ? " (" + fmtN(nT) + " títulos)" : "") + '.<br><span class="hint">As coleções usam o nome dos títulos (Harry Potter, Vingadores…) e das categorias (Terror, Comédia…).</span>' + ver;
   }
   setInterval(function () {                                 // atualiza o progresso enquanto a aba vazia está aberta
     if (screen === "home" && page() && page().id === "coll" && !secs().length) emptyCheck();
@@ -3625,9 +3626,9 @@
     [80, "Séries policiais", /crime|policia/], [10759, "Séries de ação e aventura", /acao|action|aventura|adventure/],
     [10765, "Séries de ficção e fantasia", /ficcao|sci-?fi|fantasia|fantasy/], [9648, "Séries de mistério", /misterio|mystery/],
     [16, "Animações e animes", /anima|anime|desenho/], [99, "Séries documentais", /document/], [10764, "Reality shows", /reality/]];
-  var COLL = { ts: 0, basis: "", rows: [] }, collRunning = false, COLL_ST = { phase: "", at: 0, n: 0 };
+  var COLL = { ts: 0, basis: "", rows: [] }, collRunning = false, COLL_ST = { phase: "", at: 0, todo: 0, done: 0 };
   function collKey() { return "coll" + (PROF.kids ? ":k" : ""); }
-  function collBasis() { return "v1|" + ((CAT && CAT.ts) || 0) + "|" + (PROF.kids ? 1 : 0); }
+  function collBasis() { return "v2|" + ((CAT && CAT.ts) || 0) + "|" + (PROF.kids ? 1 : 0); }
   function natalSeason() { var d = new Date(), m = d.getMonth(), day = d.getDate(); return (m === 10 && day >= 15) || m === 11 || (m === 0 && day <= 6); }
   function gentle(ms) {                                     // pausa entre pedidos; espera o vídeo terminar
     return new Promise(function (res) { (function w() { if (screen === "player") setTimeout(w, 5000); else setTimeout(res, ms || 250); })(); });
@@ -3642,13 +3643,18 @@
       });
     }).then(null, function () { return 0; });
   }
-  // títulos populares de um gênero no TMDB (3 páginas), guardados por 5 dias
+  // títulos populares de um gênero no TMDB (3 páginas), guardados por 14 dias → {ts, l}
+  var DISC_TTL = 14 * 86400000;
+  function discKey(tv, gid) { return "disc:" + (tv ? "tv:" : "mv:") + gid; }
+  function discCached(tv, gid) {
+    return dbGet("tm", discKey(tv, gid)).then(function (c) { return c && c.l ? c : { ts: 0, l: [] }; }, function () { return { ts: 0, l: [] }; });
+  }
   function discover(tv, gid) {
-    var k = "disc:" + (tv ? "tv:" : "mv:") + gid;
+    var k = discKey(tv, gid);
     return dbGet("tm", k).then(function (c) {
-      if (c && Date.now() - c.ts < 5 * 86400000) return c.l;
+      if (c && c.l && Date.now() - c.ts < DISC_TTL) return c;
       return (String(gid).indexOf("kw:") === 0 ? horrorKw() : Promise.resolve(gid)).then(function (id) {
-        if (!id) return [];
+        if (!id) return c && c.l ? c : { ts: 0, l: [] };
         var out = [], p = 1;
         function page() {
           var q = { sort_by: "popularity.desc", page: p, "vote_count.gte": tv ? 20 : 60 };
@@ -3658,9 +3664,10 @@
             if (++p <= 3 && r && r.total_pages >= p) return gentle(250).then(page);
           });
         }
-        return page().then(function () { dbPut("tm", k, { ts: Date.now(), l: out }); return out; });
+        return page().then(function () { var n = { ts: Date.now(), l: out }; dbPut("tm", k, n); return n; },
+          function () { return c && c.l ? c : { ts: 0, l: [] }; });
       });
-    }).then(null, function () { return []; });
+    }).then(null, function () { return { ts: 0, l: [] }; });
   }
   function dedupe(entries, byYear) {
     var seen = {}, out = [];
@@ -3672,70 +3679,152 @@
     return out;
   }
   function eSnap(e) { return { t: e.t, c: e.c, o: e.o }; }
+  /* Registro das coleções: o que cada categoria rendeu (sagas, gêneros, títulos do TMDB) fica salvo.
+     Na atualização só as categorias que mudaram são lidas de novo; o resto vem do registro. */
+  var COLL_LOG_V = 2;
+  function collLogKey() { return "collLog" + (PROF.kids ? ":k" : ""); }
+  function catSig(t, c) { var e = catEntry(t, c); return e ? (e.h ? "h" + e.h : "t" + (e.ts || 0)) + ":" + (e.n || 0) : ""; }
+  function readCat(t, c, cb) {
+    var m = MEM[ck(t, c)];
+    if (m) return cb(m.items.map(function (x) { return x._o; }), null);
+    dbGet("cat", ck(t, c)).then(function (rec) {
+      if (!rec || !rec.j) return cb(null);
+      var arr, keys = null;
+      try { arr = JSON.parse(rec.j); } catch (e) { return cb(null); }
+      if (rec.x) { try { keys = JSON.parse(rec.x); } catch (e) { keys = null; } }
+      cb(arr, keys && keys.length === arr.length ? keys : null);
+    }, function () { cb(null); });
+  }
+  // listas do TMDB por gênero → mapa nome → [gênero, ano, posição]; fetch=false usa só o que já está salvo
+  function loadDisc(fetch) {
+    var all = MGEN.map(function (g) { return [false, g[0]]; }).concat(SGEN.map(function (g) { return [true, g[0]]; }));
+    if (!hasTmdb()) return Promise.resolve({ stamp: "none", map: null });
+    var out = [], i = 0, t0 = Date.now();
+    function next() {
+      if (i >= all.length) return done();
+      var x = all[i++];
+      var p = fetch && Date.now() - t0 < 4 * 60000 ? gentle(150).then(function () { return discover(x[0], x[1]); }) : discCached(x[0], x[1]);
+      return p.then(function (r) { out.push(r || { ts: 0, l: [] }); return next(); });
+    }
+    function done() {
+      var map = {}, stamp = [];
+      out.forEach(function (r, gi) {
+        stamp.push(r.ts || 0);
+        (r.l || []).forEach(function (x, rank) {
+          if (x[0]) (map[x[0]] || (map[x[0]] = [])).push([gi, x[2], rank]);
+          if (x[1] && x[1] !== x[0]) (map[x[1]] || (map[x[1]] = [])).push([gi, x[2], rank]);
+        });
+      });
+      return { stamp: stamp.join(","), map: map };
+    }
+    return next();
+  }
+  function byRate(a, b) { return (b.o.r || 0) - (a.o.r || 0) || (b.o.a || 0) - (a.o.a || 0); }
+  // o que UMA categoria rende: f = sagas, g = gênero pelo nome da categoria/servidor, m = gênero pelo TMDB
+  function scanOne(t, c, arr, keys, map) {
+    var cn = norm(CATNAME[t + ":" + c] || ""), isTv = t === "series", catNatal = /\bnatal|christmas/.test(cn);
+    var off = isTv ? MGEN.length : 0, NG = isTv ? SGEN.length : MGEN.length;
+    var fr = {}, gc = {}, tm = {}, catG = [], g;
+    if (!isTv) for (g = 0; g < MGEN.length; g++) if (MGEN[g][2].test(cn)) catG.push(g);
+    for (var j = 0; j < arr.length; j++) {
+      var o = arr[j]; if (!o) continue;
+      var kk = keys && keys[j], n = kk ? kk[0] : norm(o.n), key = kk ? kk[1] : normKey(o.n), e = { t: t, c: c, o: o };
+      if (catNatal || FRANCH_ANY.test(n)) {
+        for (var f = 0; f < FRANCH.length; f++) if (FRANCH[f].re.test(n) || (FRANCH[f].cat && FRANCH[f].cat.test(cn))) (fr[f] || (fr[f] = [])).push(e);
+      }
+      var gl = catG;
+      if (isTv) { gl = []; var gt = cn + " " + norm(o.g || ""); for (g = 0; g < SGEN.length; g++) if (SGEN[g][2].test(gt)) gl.push(g); }
+      for (g = 0; g < gl.length; g++) (gc[gl[g]] || (gc[gl[g]] = [])).push(e);
+      var hits = map && key ? map[key] : null;
+      if (hits) for (var h = 0; h < hits.length; h++) {
+        var gi = hits[h][0] - off;
+        if (gi < 0 || gi >= NG) continue;
+        if (hits[h][1] && o.y && Math.abs(hits[h][1] - o.y) > 1) continue;
+        (tm[gi] || (tm[gi] = [])).push([hits[h][2], e]);
+      }
+    }
+    for (g in gc) if (gc.hasOwnProperty(g)) gc[g] = gc[g].sort(byRate).slice(0, 40);
+    for (g in tm) if (tm.hasOwnProperty(g)) tm[g] = tm[g].sort(function (a, b) { return a[0] - b[0]; }).slice(0, 40);
+    for (g in fr) if (fr.hasOwnProperty(g)) fr[g] = fr[g].slice(0, 60);
+    return { f: fr, g: gc, m: tm };
+  }
+  // passa pelas categorias; só lê de novo as que mudaram (ou se as listas do TMDB mudaram)
+  function scanCats(LOG, D, force, onStep) {
+    var jobs = [], seen = {}, changed = false;
+    ["movie", "series"].forEach(function (t) { (CAT.cats[t] || []).forEach(function (c) { if (c.n !== 0 && catOk(t, c.id)) jobs.push([t, c.id]); }); });
+    var todo = jobs.filter(function (j) {
+      var k = ck(j[0], j[1]), e = LOG.cats[k]; seen[k] = 1;
+      return force || !e || e.s !== catSig(j[0], j[1]) || e.d !== D.stamp;
+    });
+    for (var k in LOG.cats) if (LOG.cats.hasOwnProperty(k) && !seen[k]) { delete LOG.cats[k]; changed = true; }
+    COLL_ST.todo = todo.length; COLL_ST.done = 0;
+    if (!todo.length) { if (changed) dbPut("kv", collLogKey(), LOG); return Promise.resolve(changed); }
+    COLL_ST.phase = "scan";
+    var i = 0, lastSave = Date.now();
+    return new Promise(function (res) {
+      function next() {
+        if (i >= todo.length) { LOG.ts = Date.now(); dbPut("kv", collLogKey(), LOG); return res(true); }
+        var t = todo[i][0], c = todo[i][1]; i++;
+        readCat(t, c, function (arr) {
+          var keys = arguments[1];
+          if (arr) LOG.cats[ck(t, c)] = { s: catSig(t, c), d: D.stamp, r: scanOne(t, c, arr, keys, D.map) };
+          COLL_ST.done = i;
+          if (Date.now() - lastSave > 10000) { lastSave = Date.now(); dbPut("kv", collLogKey(), LOG); if (onStep) onStep(); }   // salva o andamento
+          setTimeout(function () { idleWait(next); }, 0);
+        });
+      }
+      idleWait(next);
+    });
+  }
+  // junta o registro de todas as categorias nas fileiras da aba Coleções
+  function publishLog(LOG) {
+    var NG = MGEN.length + SGEN.length, fr = FRANCH.map(function () { return []; }), gc = [], tmh = [], i;
+    for (i = 0; i < NG; i++) { gc.push([]); tmh.push([]); }
+    for (var k in LOG.cats) if (LOG.cats.hasOwnProperty(k)) {
+      var r = LOG.cats[k].r, off = k.indexOf("series:") === 0 ? MGEN.length : 0, x;
+      for (x in r.f) if (r.f.hasOwnProperty(x) && fr[+x]) fr[+x] = fr[+x].concat(r.f[x]);
+      for (x in r.g) if (r.g.hasOwnProperty(x) && gc[off + +x]) gc[off + +x] = gc[off + +x].concat(r.g[x]);
+      for (x in r.m) if (r.m.hasOwnProperty(x) && tmh[off + +x]) tmh[off + +x] = tmh[off + +x].concat(r.m[x]);
+    }
+    var rows = [];
+    FRANCH.forEach(function (f, i) {
+      var l = dedupe(fr[i], true);
+      if (l.length >= 2) rows.push({ t: f.n, g: f.g || "saga", l: l.slice(0, 40).map(eSnap) });
+    });
+    for (i = 0; i < NG; i++) {
+      var isTv = i >= MGEN.length, title = isTv ? SGEN[i - MGEN.length][1] : MGEN[i][1], seen = {}, l = [];
+      var add = function (e) {
+        var nk = e.t + ":" + normKey(e.o.n) + ":" + (e.o.y || "");
+        if (!seen[nk] && l.length < 40) { seen[nk] = 1; l.push(eSnap(e)); }
+      };
+      tmh[i].sort(function (a, b) { return a[0] - b[0]; }).forEach(function (h) { add(h[1]); });
+      gc[i].sort(byRate).forEach(add);
+      if (l.length >= 5) rows.push({ t: title, g: isTv ? "sg" : "mg", l: l });
+    }
+    COLL = { ts: Date.now(), basis: collBasis(), rows: rows };
+    dbPut("kv", collKey(), COLL);
+    pagesDirty = true; scheduleRebuild();
+  }
   function computeColl(force) {
     if (collRunning || !CAT || !CAT.ts) return Promise.resolve();
-    var basis = collBasis();
-    if (!force && COLL.basis === basis && Date.now() - COLL.ts < 3 * 86400000) return Promise.resolve();
-    collRunning = true; COLL_ST.phase = "idx"; COLL_ST.at = Date.now();
-    var fr = FRANCH.map(function () { return []; }), gm = MGEN.map(function () { return []; }), gs = SGEN.map(function () { return []; });
-    return new Promise(function (res) { buildIndex(res); }).then(function () {
-      var list = SIDX || [];
-      COLL_ST.phase = "scan"; COLL_ST.n = 0;
-      return new Promise(function (res) {
-        sliced(list.length, function (i) {
-          var e = list[i];
-          if (e.t === "live" || !catOk(e.t, e.c)) return;
-          COLL_ST.n++;
-          var cn = norm(CATNAME[e.t + ":" + e.c] || "");
-          if (FRANCH_ANY.test(e.n) || /\bnatal|christmas/.test(cn)) {
-            for (var f = 0; f < FRANCH.length; f++) if (FRANCH[f].re.test(e.n) || (FRANCH[f].cat && FRANCH[f].cat.test(cn))) fr[f].push(e);
-          }
-          if (e.t === "movie") { for (var g = 0; g < MGEN.length; g++) if (MGEN[g][2].test(cn)) gm[g].push(e); }
-          else { var gt = cn + " " + norm(e.o.g || ""); for (var h = 0; h < SGEN.length; h++) if (SGEN[h][2].test(gt)) gs[h].push(e); }
-        }, res);
+    if (!force && COLL.basis === collBasis() && Date.now() - COLL.ts < 3 * 86400000) return Promise.resolve();
+    collRunning = true; COLL_ST.phase = "idx"; COLL_ST.at = Date.now(); COLL_ST.todo = 0; COLL_ST.done = 0;
+    var LOG, D0;
+    return dbGet("kv", collLogKey()).then(function (l) {
+      LOG = l && l.v === COLL_LOG_V && l.cats ? l : { v: COLL_LOG_V, ts: 0, cats: {} };
+      return loadDisc(false);                               // listas do TMDB já salvas (sem esperar a internet)
+    }).then(function (d) {
+      D0 = d;
+      return scanCats(LOG, D0, force, function () { publishLog(LOG); });
+    }).then(function (changed) {
+      if (changed || !COLL.rows.length || COLL.basis !== collBasis()) publishLog(LOG);
+      if (!hasTmdb()) return;
+      COLL_ST.phase = "tmdb";                               // listas vencidas ou faltando: baixa devagar
+      return loadDisc(true).then(function (D1) {
+        if (D1.stamp === D0.stamp) return;
+        return scanCats(LOG, D1, false, function () { publishLog(LOG); }).then(function () { publishLog(LOG); });
       });
-    }).then(function () {
-      publish([[], []], true);                               // coleções aparecem já, só com o catálogo
-      COLL_ST.phase = "tmdb";
-      if (!hasTmdb()) return [[], []];
-      var mv = [], tv = [], t0 = Date.now();
-      return withMap().then(function () {
-        var i = 0;
-        function next() {
-          if (i >= MGEN.length + SGEN.length || Date.now() - t0 > 4 * 60000) return [mv, tv];
-          var isTv = i >= MGEN.length, gid = isTv ? SGEN[i - MGEN.length][0] : MGEN[i][0];
-          i++;
-          return gentle(200).then(function () { return discover(isTv, gid); }).then(function (l) {
-            var hits = l.length ? matchRecs(isTv ? "series" : "movie", l, {}) : [];
-            (isTv ? tv : mv).push(hits);
-            return next();
-          });
-        }
-        return next();
-      });
-    }).then(function (tm) { publish(tm, false); collRunning = false; COLL_ST.phase = "done"; }).then(null, function () { collRunning = false; COLL_ST.phase = "done"; });
-    function publish(tm, partial) {
-      var rows = [];
-      FRANCH.forEach(function (f, i) {
-        var l = dedupe(fr[i], true);
-        if (l.length >= 2) rows.push({ t: f.n, g: f.g || "saga", l: l.slice(0, 40).map(eSnap) });
-      });
-      function genreRow(title, tmHits, catHits, g) {
-        var seen = {}, l = [];
-        (tmHits || []).forEach(function (it) { if (!seen[it.key] && l.length < 40) { seen[it.key] = 1; l.push(snap(it)); } });
-        dedupe(catHits).sort(function (a, b) { return (b.o.r || 0) - (a.o.r || 0) || (b.o.a || 0) - (a.o.a || 0); }).forEach(function (e) {
-          var it = mk(e.t, e.c, e.o);
-          if (!seen[it.key] && l.length < 40) { seen[it.key] = 1; l.push(eSnap(e)); }
-        });
-        if (l.length >= 5) rows.push({ t: title, g: g, l: l });
-      }
-      MGEN.forEach(function (x, i) { genreRow(x[1], tm[0][i], gm[i], "mg"); });
-      SGEN.forEach(function (x, i) { genreRow(x[1], tm[1][i], gs[i], "sg"); });
-      if (partial && COLL.basis === basis && COLL.rows.length >= rows.length) return;   // não troca o completo pelo parcial
-      COLL = { ts: partial ? 0 : Date.now(), basis: basis, rows: rows };
-      dbPut("kv", collKey(), COLL);
-      pagesDirty = true; scheduleRebuild();
-    }
+    }).then(function () { collRunning = false; COLL_ST.phase = "done"; }, function () { collRunning = false; COLL_ST.phase = "done"; });
   }
   function collRows() {
     var out = { natal: null, sagas: [], genres: [] };
@@ -4701,6 +4790,7 @@
   window.__flixtv = {
     state: function () { return { cat: CAT, pages: PAGES, memItems: memTotal, memCats: Object.keys(MEM).length, sync: { running: Sync.running, queue: Sync.queue.length, done: Sync.done, total: Sync.total, worker: !!Sync.worker }, log: store("syncLog") }; },
     refresh: function () { syncStart(true); },
+    coll: function () { return { st: COLL_ST, rows: (COLL.rows || []).map(function (r) { return r.t + ":" + r.l.length; }), running: collRunning }; },
     clearCache: function () { return Promise.all([dbClear("cat"), dbClear("tm"), dbPut("kv", "catalog", null)]); }
   };
 
