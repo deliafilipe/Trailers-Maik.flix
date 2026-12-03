@@ -369,7 +369,7 @@ svg { display: inline-block; vertical-align: middle; }
   -webkit-transition: background .15s, color .15s, -webkit-transform .15s; transition: background .15s, color .15s, transform .15s; }
 .oc svg { display: inline-block; vertical-align: top; width: 28px; height: 28px; margin: 16px 12px 0 0; }
 .oc.on svg { color: #46d369; }
-.oc.focus { background: #fff; color: #0b0b10; box-shadow: 0 10px 26px rgba(0,0,0,.45); -webkit-transform: scale(1.05); transform: scale(1.05); }
+.oc.focus { background: #fff; color: #0b0b10; box-shadow: 0 10px 26px rgba(0,0,0,.45); }
 .oc.focus.on svg { color: #12a44a; }
 #osdEnd { position: absolute; right: 0; top: 0; height: 60px; line-height: 60px; font-size: 22px; font-weight: 600; color: #a8a8b4; white-space: nowrap; }
 #osdHelp { margin-top: 22px; font-size: 21px; font-weight: 600; color: #a0a0aa; white-space: nowrap; }

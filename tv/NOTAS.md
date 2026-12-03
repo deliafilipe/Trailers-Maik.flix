@@ -1,4 +1,5 @@
 TVs LG (webOS) e Samsung (Tizen).
 
-- Semelhantes mais certeiros: só entram títulos do mesmo gênero (animação só com animação, e pelo menos um gênero em comum)
-- Semelhantes mostra no máximo 7 títulos
+- Player: removido o botão "Minha Lista"
+- Player: o tempo à direita da barra agora mostra quanto falta (antes mostrava a duração total)
+- Player: botões em foco sem efeito de zoom (o texto ficava borrado em algumas TVs)

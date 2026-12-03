@@ -2626,10 +2626,8 @@
     return l;
   }
   function osdChips() {
-    var fav = isFav(P.it);
     return [
       { a: "subs", ic: "subs", lb: SUB.fileId ? "Legendas · " + (SUB.label || "Ativadas") : "Legendas", on: !!SUB.fileId },
-      { a: "fav", ic: fav ? "check" : "plus", lb: fav ? "Na Minha Lista" : "Minha Lista", on: fav },
       { a: "credits", ic: "flag", lb: "Créditos começam aqui" }
     ];
   }
@@ -2653,7 +2651,6 @@
     if (a === "restart") { P.seekT = null; try { video.currentTime = 0; } catch (e) {} P.oz = "bar"; renderOsdCtl(); showOsd(); return; }
     if (a === "next") { learnFromSkip(); stepEpisode(1); return; }
     if (a === "subs") { openSubPanel(); return; }
-    if (a === "fav") { toggleFav(P.it); renderOsdCtl(); showOsd(); return; }
     if (a === "credits") { markCredits(); renderOsdCtl(); showOsd(); return; }
   }
   function osdZoneKey(k) {
@@ -2669,7 +2666,7 @@
     var d = video.duration, ok = d && isFinite(d), t = P.seekT != null ? P.seekT : (video.currentTime || 0);
     $("osdFill").style.width = (ok ? t / d * 100 : 0) + "%";
     $("osdCur").textContent = fmtTime(t);
-    $("osdRemain").textContent = ok ? fmtTime(d) : "";
+    $("osdRemain").textContent = ok ? "−" + fmtTime(Math.max(0, d - t)) : "";   // quanto falta
     $("osdEnd").textContent = ok ? "Termina às " + hhmm(new Date(Date.now() + (d - t) * 1000)) : "";
     try { if (ok && video.buffered.length) $("osdBuf").style.width = (video.buffered.end(video.buffered.length - 1) / d * 100) + "%"; } catch (e) {}
   }
