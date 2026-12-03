@@ -1762,13 +1762,13 @@
     });
   }
   function tmRecs(tv, id) {
-    var k = "rec:" + (tv ? "tv:" : "mv:") + id;
+    var k = "rec2:" + (tv ? "tv:" : "mv:") + id;
     return dbGet("tm", k).then(function (c) {
       if (c && Date.now() - c.ts < 7 * 86400000) return c.l;
       var base = (tv ? "/tv/" : "/movie/") + id;
       function conv(r) {
         return ((r && r.results) || []).map(function (x) {
-          return [normKey(x.title || x.name), normKey(x.original_title || x.original_name), parseInt(String(x.release_date || x.first_air_date || "").substring(0, 4), 10) || 0];
+          return [normKey(x.title || x.name), normKey(x.original_title || x.original_name), parseInt(String(x.release_date || x.first_air_date || "").substring(0, 4), 10) || 0, x.genre_ids || []];
         });
       }
       return tmGet(base + "/recommendations", {}).then(conv, function () { return null; }).then(function (l) {
@@ -1777,9 +1777,21 @@
       }).then(function (l) { if (l) dbPut("tm", k, { ts: Date.now(), l: l }); return l || []; });
     });
   }
-  function matchRecs(type, list, ex) {
+  // gêneros combinam? animação só com animação (e infantil só com infantil), e pelo menos um gênero em comum
+  var G_STRICT = [16, 10762];
+  function genreOk(src, cand) {
+    if (!src || !src.length) return true;
+    if (!cand || !cand.length) return false;
+    for (var i = 0; i < G_STRICT.length; i++) if ((src.indexOf(G_STRICT[i]) >= 0) !== (cand.indexOf(G_STRICT[i]) >= 0)) return false;
+    var a = src.filter(function (g) { return G_STRICT.indexOf(g) < 0; });
+    if (!a.length) return true;
+    for (var j = 0; j < a.length; j++) if (cand.indexOf(a[j]) >= 0) return true;
+    return false;
+  }
+  function matchRecs(type, list, ex, gids) {
     var out = [], seen = {};
     list.forEach(function (r) {
+      if (gids && !genreOk(gids, r[3])) return;
       var c = (SMAP[r[0]] || []).concat(r[1] && r[1] !== r[0] ? (SMAP[r[1]] || []) : []);
       for (var i = 0; i < c.length; i++) {
         var e = c[i];
@@ -1803,8 +1815,9 @@
   }
   function catFill(it, ex, n) {
     if (it.cat == null) return Promise.resolve([]);
+    var g = it.genres || [];
     return withTimeout(loadCat(it.type, it.cat), 8000).then(function (items) {
-      return items.filter(function (x) { return !ex[x.key] && x.key !== it.key; })
+      return items.filter(function (x) { return !ex[x.key] && x.key !== it.key && (!g.length || genreOk(g, x.genres)); })
         .sort(function (a, b) { return (b.rating || 0) - (a.rating || 0) || (b.added || 0) - (a.added || 0); })
         .slice(0, n);
     });
@@ -1816,7 +1829,7 @@
     return tmIdOf(it).then(function (id) { return id ? tmRecs(tv, id) : []; }, function () { return []; })
       .then(function (list) {
         if (!list.length) return [];
-        return new Promise(function (res) { buildMap(function () { res(matchRecs(it.type, list, ex)); }); });
+        return new Promise(function (res) { buildMap(function () { res(matchRecs(it.type, list, ex, it.genres && it.genres.length ? it.genres : null)); }); });
       })
       .then(function (hits) {
         if (hits.length >= n) return hits.slice(0, n);
@@ -2098,15 +2111,16 @@
         var pos = -1;
         for (var i = 0; i < items.length; i++) if (items[i].key === it.key) { pos = i; break; }
         var start = Math.max(0, pos - 10);
-        setSim(items.slice(start, start + 31).filter(function (x) { return x.key !== it.key; }).slice(0, 30), "", 0);
+        setSim(items.slice(start, start + 31).filter(function (x) { return x.key !== it.key; }).slice(0, SIM_MAX), "", 0);
       });
-      recsFor(it, 24, true).then(function (l) {                // sem saga: títulos semelhantes (TMDB) do seu catálogo
+      recsFor(it, SIM_MAX, true).then(function (l) {           // sem saga: títulos semelhantes (TMDB) do seu catálogo
         if (D.it !== it || (D.tab === "sim" && D.zone === "track") || (D.simTitle && D.simTitle.indexOf("Saga") === 0) || l.length < 3) return;
         setSim(l, "Títulos semelhantes", 0);
       }, function () {});
     }
   }
   // lista da aba "Semelhantes"/"Saga"; só aparece na trilha se essa aba estiver aberta
+  var SIM_MAX = 7;   // "Semelhantes" mostra no máximo 7 títulos
   function setSim(list, title, at) {
     D.simList = list; D.simTitle = title; D.simCol = at || 0;
     if (D.tab === "sim") { D.mode = "sim"; D.list = list; D.col = D.simCol; }
@@ -2114,7 +2128,7 @@
   }
   function loadSeriesSim() {
     var it = D.it; D.simBusy = true;
-    recsFor(it, 24, true).then(function (l) {
+    recsFor(it, SIM_MAX, true).then(function (l) {
       if (D.it !== it) return;
       D.simBusy = false; setSim(l, "Séries semelhantes", 0);
     }, function () { if (D.it === it) { D.simBusy = false; setSim([], "Séries semelhantes", 0); } });

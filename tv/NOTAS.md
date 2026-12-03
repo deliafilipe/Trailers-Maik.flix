@@ -1,4 +1,4 @@
 TVs LG (webOS) e Samsung (Tizen).
 
-- Removida a saudação ("Boa noite, …") do Início, que ficava por cima do destaque
-- Corrigido: a aba Coleções podia nunca aparecer quando uma tarefa em segundo plano falhava ou a internet do TMDB estava lenta. Agora ela aparece logo depois de abrir o app (com o que há na sua lista) e é completada com o TMDB em seguida
+- Semelhantes mais certeiros: só entram títulos do mesmo gênero (animação só com animação, e pelo menos um gênero em comum)
+- Semelhantes mostra no máximo 7 títulos
