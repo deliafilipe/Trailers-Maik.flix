@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-02T22:12:45Z",
+  "updated": "2026-12-03T00:09:19Z",
   "apk": {
     "versionCode": 16,
     "versionName": "1.0.16",
@@ -8,17 +8,17 @@
     "notes": "Celular: destaques do início deslizam para o lado (até 6, com indicadores e avanço automático)"
   },
   "tv": {
-    "version": "1.19.2",
-    "url": "https://github.com/deliafilipe/Trailers-Maik.flix/releases/download/tv-1.19.2/com.filipe.flixtv_1.19.2_all.ipk",
-    "sha256": "bd5b2796a8505fc416e41004d2bcf08a07cf6f78bff0b4ec0ddf71ecad01dc35",
-    "notes": "Aba Coleções sempre aparece; saudação removida do Início"
+    "version": "1.19.3",
+    "url": "https://github.com/deliafilipe/Trailers-Maik.flix/releases/download/tv-1.19.3/com.filipe.flixtv_1.19.3_all.ipk",
+    "sha256": "a7ddfac8b630a6a3392dbbf687099c5dc703ff2efb03d6a702ec676ca3461118",
+    "notes": "Semelhantes do mesmo gênero, no máximo 7"
   },
   "samsung": {
-    "version": "1.19.2",
-    "url": "https://github.com/deliafilipe/Trailers-Maik.flix/releases/download/tv-1.19.2/MaikFlix_1.19.2_sem-assinatura.wgt",
-    "sha256": "cf04f9dd9c5b17cbdcb99534c443fc1f11499c107732bbaac06e65ec5d36737f",
-    "project": "https://github.com/deliafilipe/Trailers-Maik.flix/releases/download/tv-1.19.2/MaikFlix-Samsung_1.19.2_projeto.zip",
-    "projectSha256": "de78e7522222de5715c38c5e8a155f8b47dd24735bdfd741732640569151e6ec",
-    "notes": "Aba Coleções sempre aparece; saudação removida do Início"
+    "version": "1.19.3",
+    "url": "https://github.com/deliafilipe/Trailers-Maik.flix/releases/download/tv-1.19.3/MaikFlix_1.19.3_sem-assinatura.wgt",
+    "sha256": "3f0f435bd17088b3fcac155636ca61894a3a19f5ca2306b053f0dcc815a9c099",
+    "project": "https://github.com/deliafilipe/Trailers-Maik.flix/releases/download/tv-1.19.3/MaikFlix-Samsung_1.19.3_projeto.zip",
+    "projectSha256": "c2a5ed5cd757efb8c902ae80d537e01421e3ec7da54924d03b82a7ce45a44bed",
+    "notes": "Semelhantes do mesmo gênero, no máximo 7"
   }
 }
