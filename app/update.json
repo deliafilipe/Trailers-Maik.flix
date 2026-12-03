@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-03T01:41:48Z",
+  "updated": "2026-12-03T01:47:01Z",
   "apk": {
     "versionCode": 16,
     "versionName": "1.0.16",
@@ -8,17 +8,17 @@
     "notes": "Celular: destaques do início deslizam para o lado (até 6, com indicadores e avanço automático)"
   },
   "tv": {
-    "version": "1.20.0",
-    "url": "https://github.com/deliafilipe/Trailers-Maik.flix/releases/download/tv-1.20.0/com.filipe.flixtv_1.20.0_all.ipk",
-    "sha256": "becbf85cf37f76d3361d9a938ebb607bb136a278f1b5afb7a8f1854ca66e5768",
-    "notes": "Recomendações que reagem na hora e etiquetas nos cards"
+    "version": "1.20.1",
+    "url": "https://github.com/deliafilipe/Trailers-Maik.flix/releases/download/tv-1.20.1/com.filipe.flixtv_1.20.1_all.ipk",
+    "sha256": "d75dcd88029e0bef299bd465fc1150a9725de784b0573415af45fa98d0ed1473",
+    "notes": "Aba Coleções sempre visível, com andamento"
   },
   "samsung": {
-    "version": "1.20.0",
-    "url": "https://github.com/deliafilipe/Trailers-Maik.flix/releases/download/tv-1.20.0/MaikFlix_1.20.0_sem-assinatura.wgt",
-    "sha256": "0edc011940961c44417e1e4bbb7d0cb8655e99fa35e49670abd8a5de27e703b3",
-    "project": "https://github.com/deliafilipe/Trailers-Maik.flix/releases/download/tv-1.20.0/MaikFlix-Samsung_1.20.0_projeto.zip",
-    "projectSha256": "d3db5888dd613276583753ad3e5208f76f3c2cad8a07ac641d99b5d93760b0dd",
-    "notes": "Recomendações que reagem na hora e etiquetas nos cards"
+    "version": "1.20.1",
+    "url": "https://github.com/deliafilipe/Trailers-Maik.flix/releases/download/tv-1.20.1/MaikFlix_1.20.1_sem-assinatura.wgt",
+    "sha256": "1dee25ff1da7a7602d4edbba6beffad98b56cf2ec6036a8577cc5ed93604cbfa",
+    "project": "https://github.com/deliafilipe/Trailers-Maik.flix/releases/download/tv-1.20.1/MaikFlix-Samsung_1.20.1_projeto.zip",
+    "projectSha256": "99acfd4d17ba97c89fd3739073a8cc820ea539bb1bf4296126191536def4570c",
+    "notes": "Aba Coleções sempre visível, com andamento"
   }
 }
