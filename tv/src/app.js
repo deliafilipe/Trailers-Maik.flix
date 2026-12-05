@@ -140,7 +140,9 @@
       } catch (e) { res(undefined); }
     });
   }
+  var NOCATDB = /nocatdb/.test(location.search);              // só para teste: simula TV sem espaço
   function dbPut(s, k, v) {
+    if (NOCATDB && s === "cat") return Promise.resolve(false);
     if (!IDB) { MEMDB[s][k] = v; return Promise.resolve(true); }
     return new Promise(function (res) {
       try {
@@ -1003,7 +1005,7 @@
     if (collRunning) txt = st.phase === "scan" ? "Coleções · procurando sagas " + st.done + "/" + st.todo : st.phase === "tmdb" ? "Coleções · buscando sagas no TMDB " + st.sdone + "/" + st.stot : "Coleções · preparando…";
     else if (inf) txt = inf.sg + (inf.sg === 1 ? " saga" : " sagas") + " · TMDB " + inf.tm + "/" + inf.of + " · " + inf.cats + " categorias" + (inf.fail ? " · " + inf.fail + " não abriram" : "");
     else txt = "";
-    if (txt && UPD.mine) txt += " · v" + UPD.mine;
+    if (txt && /^\d+\.\d+/.test(UPD.mine || "")) txt += " · v" + UPD.mine;
     syncStatus(esc(txt)); collStatusOn = true;
   }, 1500);
 
@@ -3896,7 +3898,12 @@
     dbGet("cat", ck(t, c)).then(function (rec) {
       if (!rec || !rec.j) {
         var ce = catEntry(t, c);
-        if (ce && ce.n > 0 && (tries || 0) < 3) return setTimeout(function () { readCat(t, c, cb, (tries || 0) + 1); }, 400);
+        if (ce && ce.n > 0 && (tries || 0) < 2) return setTimeout(function () { readCat(t, c, cb, (tries || 0) + 1); }, 400);
+        if (ce && ce.n > 0) {
+          // a categoria não ficou guardada na TV (pouco espaço): baixa do servidor, como ao abrir a categoria
+          COLL_ST.dl = (COLL_ST.dl || 0) + 1;
+          return withTimeout(loadCat(t, c), 120000).then(function (items) { cb(items.map(function (x) { return x._o; }), null); }, function () { cb(null); });
+        }
         return cb(null);
       }
       var arr, keys = null;
@@ -3988,7 +3995,7 @@
   function computeColl(force) {
     if (collRunning || !CAT || !CAT.ts) return Promise.resolve();
     if (!force && COLL.basis === collBasis() && Date.now() - COLL.ts < 3 * 86400000) return Promise.resolve();
-    collRunning = true; COLL_ST.phase = "idx"; COLL_ST.at = Date.now(); COLL_ST.todo = COLL_ST.done = 0; COLL_ST.stot = COLL_ST.sdone = 0; COLL_ST.fail = 0;
+    collRunning = true; COLL_ST.phase = "idx"; COLL_ST.at = Date.now(); COLL_ST.todo = COLL_ST.done = 0; COLL_ST.stot = COLL_ST.sdone = 0; COLL_ST.fail = 0; COLL_ST.dl = 0;
     var LOG, D;
     return dbGet("kv", collLogKey()).then(function (l) {
       LOG = l && l.v === COLL_LOG_V && l.cats ? l : { v: COLL_LOG_V, ts: 0, cats: {} };
@@ -4625,8 +4632,10 @@
     for (var i = 0; i < Math.max(x.length, y.length); i++) { var d = (parseInt(x[i], 10) || 0) - (parseInt(y[i], 10) || 0); if (d) return d > 0 ? 1 : -1; }
     return 0;
   }
+  var APP_VER = /*@APPVER*/"";                            // o build.py grava a versão aqui
   function myVersion() {
     if (UPD.mine) return Promise.resolve(UPD.mine);
+    if (APP_VER) { UPD.mine = APP_VER; return Promise.resolve(APP_VER); }
     return http("appinfo.json").then(function (a) { UPD.mine = (a && a.version) || CFG.version || "0"; return UPD.mine; },
       function () { UPD.mine = CFG.version || "0"; return UPD.mine; });
   }

@@ -26,6 +26,10 @@ def ar(path, members):
             f.write(hdr.encode()); f.write(data)
             if len(data) % 2: f.write(b"\n")
 
+def stamp_ver(data):                   # grava a versão no app.js (a TV nem sempre consegue ler o appinfo.json)
+    assert b'/*@APPVER*/""' in data
+    return data.replace(b'/*@APPVER*/""', ('"%s"' % ver).encode(), 1)
+
 # ---------------- LG ----------------
 APP = "usr/palm/applications/com.filipe.flixtv"
 files = [("usr", None), ("usr/palm", None), ("usr/palm/applications", None), (APP, None),
@@ -35,7 +39,10 @@ files = [("usr", None), ("usr/palm", None), ("usr/palm/applications", None), (AP
 for d, _, fs in sorted(os.walk(SRC)):
     rel = os.path.relpath(d, SRC)
     if rel != ".": files.append((APP + "/" + rel, None))
-    for f in sorted(fs): files.append((APP + "/" + (f if rel == "." else rel + "/" + f), open(os.path.join(d, f), "rb").read()))
+    for f in sorted(fs):
+        data = open(os.path.join(d, f), "rb").read()
+        if rel == "." and f == "app.js": data = stamp_ver(data)
+        files.append((APP + "/" + (f if rel == "." else rel + "/" + f), data))
 data_tgz = tar_gz(files)
 size_kb = sum(len(x[1]) for x in files if x[1]) // 1024
 ctl = open(B + "/lgmeta/control").read()
@@ -48,6 +55,8 @@ proj = OUT + "/MaikFlix-Samsung_" + ver
 shutil.rmtree(proj, ignore_errors=True)
 shutil.copytree(SRC, proj, ignore=shutil.ignore_patterns("appinfo.json", "largeIcon.png"))
 for f in ["tizen.js", "tizen.css", "icon.png", ".project", ".tproject"]: shutil.copy(TZ + "/" + f, proj + "/" + f)
+_js = stamp_ver(open(proj + "/app.js", "rb").read())
+open(proj + "/app.js", "wb").write(_js)
 open(proj + "/config.xml", "w").write(open(TZ + "/config.xml.in").read().replace("@VERSION@", ver))
 h = open(proj + "/index.html", encoding="utf-8").read()
 assert '<link rel="stylesheet" href="style.css">' in h and '<script src="config.js"></script>' in h
