@@ -793,3 +793,6 @@ body.ptr .navi:hover, body.ptr .btn:hover, body.ptr .key:hover, body.ptr .pill:h
 .card .tag.t-new, .kicker .kb.t-new { background: #e51414; }
 .card .tag.t-you, .kicker .kb.t-you { background: #2f6fed; }
 .card .tag.t-acl, .kicker .kb.t-acl { background: #12a44a; }
+
+/* número do filme na saga (aba Coleções) */
+.card .ord { position: absolute; left: 10px; bottom: 14px; min-width: 36px; height: 36px; padding: 0 8px; border-radius: 18px; background: rgba(8,8,12,.78); color: #fff; font-weight: 800; font-size: 19px; line-height: 36px; text-align: center; box-shadow: 0 2px 8px rgba(0,0,0,.5); z-index: 2; }

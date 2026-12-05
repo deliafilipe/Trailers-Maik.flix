@@ -625,7 +625,7 @@
     return q || n;
   }
   function tmGet(path, params) {
-    var q = "api_key=" + encodeURIComponent(CFG.tmdbApiKey) + "&language=" + LANG;
+    var q = "api_key=" + encodeURIComponent(CFG.tmdbApiKey) + (params && params.language ? "" : "&language=" + LANG);
     for (var k in params) if (params.hasOwnProperty(k) && params[k] != null) q += "&" + k + "=" + encodeURIComponent(params[k]);
     return http("https://api.themoviedb.org/3" + path + "?" + q);
   }
@@ -859,9 +859,8 @@
     if (CAT && (catSections("movie", "poster").length || catSections("series", "poster").length)) {   // sempre no menu; vazia mostra o progresso
       var cl = [], cf = [];
       if (cr.natal && natalSeason()) cl.push(hub("Especial de Natal", "poster", cr.natal));
-      cr.sagas.forEach(function (x) { cl.push(hub(x.t, "poster", x.l, { sub: "Saga" })); cf.push(x.l[x.l.length - 1]); });
+      cr.sagas.forEach(function (x) { cl.push(hub(x.t, "poster", x.l, { sub: x.sub, order: true })); cf.push(x.l[x.l.length - 1]); });
       if (cr.natal && !natalSeason()) cl.push(hub("Filmes de Natal", "poster", cr.natal));
-      cr.genres.forEach(function (x) { cl.push(hub(x.t, "poster", x.l)); });
       PAGES.push({ id: "coll", label: "Coleções", sections: cl, featured: cf.slice(0, 7) });
     }
     var ml = [];
@@ -987,11 +986,12 @@
     if (!CAT || !CAT.ts) return 'Montando as suas coleções<br><b>Esperando o catálogo terminar de baixar…</b><br><span class="hint">Elas aparecem aqui assim que a lista estiver completa.</span>' + ver;
     if (!collRunning && st.phase === "") { st.phase = "idx"; setTimeout(function () { computeColl(false); if (!collRunning) st.phase = "done"; }, 0); }
     if (collRunning || st.phase === "idx") {
-      var what = st.phase === "scan" && st.todo ? "Lendo as categorias… " + st.done + " de " + st.todo : st.phase === "tmdb" ? "Buscando os gêneros no TMDB…" : "Preparando…";
+      var what = st.phase === "scan" && st.todo ? "Procurando as sagas no seu catálogo… " + st.done + " de " + st.todo
+        : st.phase === "tmdb" ? "Buscando as sagas no TMDB… " + (st.stot ? st.sdone + " de " + st.stot : "") : "Preparando…";
       return "Montando as suas coleções<br><b>" + what + '</b><br><span class="hint">Só na primeira vez. Deixe a TV parada nesta tela que fica pronto mais rápido.</span>' + ver;
     }
     var nT = 0; ["movie", "series"].forEach(function (t) { (CAT.cats[t] || []).forEach(function (c) { nT += c.n || 0; }); });
-    return "Não encontrei sagas nem gêneros no seu catálogo" + (nT ? " (" + fmtN(nT) + " títulos)" : "") + '.<br><span class="hint">As coleções usam o nome dos títulos (Harry Potter, Vingadores…) e das categorias (Terror, Comédia…).</span>' + ver;
+    return "Não encontrei sagas no seu catálogo" + (nT ? " (" + fmtN(nT) + " títulos)" : "") + '.<br><span class="hint">Cada coleção junta os filmes de uma saga (Harry Potter, Velozes e Furiosos, Nárnia…) que existem na sua lista.</span>' + ver;
   }
   setInterval(function () {                                 // atualiza o progresso enquanto a aba vazia está aberta
     if (screen === "home" && page() && page().id === "coll" && !secs().length) emptyCheck();
@@ -1539,6 +1539,7 @@
     if (it.logo) h += '<img decoding="async" class="cimg" src="' + esc(it.logo) + '">';
     var tg = tagOf(it);
     if (tg) h += '<div class="tag t-' + tg[2] + '">' + tg[0] + "</div>";
+    if (s.order && it._ord) h += '<div class="ord">' + it._ord + "</div>";   // número do filme na saga
     h += qBadges(it);
     var pf = it.type === "movie" ? movieProg(it) : (CONT[it.key] && CONT[it.key].p) || 0;
     if (pf) h += progBar(pf);
@@ -3482,14 +3483,9 @@
   }
   // 3) Sagas: partes da coleção do TMDB que estão no seu catálogo, em ordem de lançamento
   function sagaFor(col) {
-    var k = "col:" + col.id;
-    return dbGet("tm", k).then(function (c) {
-      if (c && Date.now() - c.ts < 30 * 86400000) return c.l;
-      return tmGet("/collection/" + col.id, {}).then(function (r) {
-        var l = tmConv(r).sort(function (a, b) { return a[3] < b[3] ? -1 : 1; });
-        dbPut("tm", k, { ts: Date.now(), l: l });
-        return l;
-      });
+    return colGet(col.id, true).then(function (c) {
+      if (!c || !c.l) throw new Error("sem coleção");
+      return c.l.map(function (p) { return [p.k, p.ok, p.y, p.d]; });
     }).then(function (l) {
       return withMap().then(function () {
         var items = [], seen = {};
@@ -3585,89 +3581,143 @@
   }
 
   /* ---------------------------------------------------------
-     COLEÇÕES — sagas (pelo nome do título) e gêneros
-     (TMDB "discover" casado com o seu catálogo + nome da categoria / gênero do servidor)
+     COLEÇÕES — sagas de filmes, como nos streamings: cada fileira é uma
+     coleção oficial do TMDB (todos os filmes da saga, em ordem de lançamento)
+     com os filmes que EXISTEM no seu catálogo. O casamento é pelo id do TMDB
+     que o servidor manda, pelo nome, ou pelo nome da saga + ano.
+     Mais o Especial de Natal (nome do título ou da categoria).
      --------------------------------------------------------- */
-  var FRANCH = [
-    { n: "Especial de Natal", g: "natal", cat: /\bnatal|christmas/,
-      re: /\bnatal(in[oa]s?)?\b|christmas|\bxmas\b|\bgrinch\b|papai noel|santa claus|esqueceram de mim|home alone|polar express|expresso polar|\bklaus\b|um duende em nova york|simplesmente amor|love actually|o amor nao tira ferias|milagre na rua 34|miracle on 34th/ },
-    { n: "Homem-Aranha", re: /homem[- ]?aranha|spider[- ]?man|aranhaverso|spider[- ]?verse/ },
-    { n: "Vingadores e Marvel", re: /vingadores|avengers|homem de ferro|iron man|capitao america|captain america|\bthor\b|\bhulk\b|pantera negra|black panther|guardioes da galaxia|guardians of the galaxy|doutor estranho|doctor strange|homem[- ]formiga|ant[- ]man|capita marvel|captain marvel|viuva negra|black widow|\beternos\b|shang[- ]chi|wandavision|\bloki\b|deadpool|wolverine|\bx[- ]men\b|demolidor|daredevil|gaviao arqueiro|hawkeye|thunderbolts|quarteto fantastico|fantastic four/ },
-    { n: "Harry Potter e o Mundo Bruxo", re: /harry potter|animais fantasticos|fantastic beasts/ },
-    { n: "O Senhor dos Anéis e O Hobbit", re: /senhor dos aneis|lord of the rings|\bo hobbit\b|the hobbit|aneis de poder|rings of power/ },
-    { n: "Star Wars", re: /star wars|guerra nas estrelas|mandalorian|\bandor\b|ahsoka|rogue one|obi[- ]wan|boba fett/ },
-    { n: "Batman, Superman e DC", re: /batman|superman|liga da justica|justice league|mulher[- ]maravilha|wonder woman|aquaman|\bcoringa\b|\bjoker\b|esquadrao suicida|suicide squad|\bthe flash\b|\bshazam\b|o pinguim|the penguin|adao negro|black adam|besouro azul|blue beetle|pacificador|peacemaker/ },
-    { n: "Velozes e Furiosos", re: /velozes e furiosos|fast (and|&) furious|hobbs (e|&) shaw|\bfast x\b/ },
-    { n: "Jurassic Park e Jurassic World", re: /jurassic|parque dos dinossauros/ },
-    { n: "Missão: Impossível", re: /missao[: -]+impossivel|mission[: -]+impossible/ },
-    { n: "007 · James Bond", re: /\b007\b|james bond/ },
-    { n: "Piratas do Caribe", re: /piratas do caribe|pirates of the caribbean/ },
-    { n: "Jogos Vorazes", re: /jogos vorazes|hunger games/ },
-    { n: "Invocação do Mal e Annabelle", re: /invocacao do mal|the conjuring|annabelle|\ba freira\b|\bthe nun\b/ },
-    { n: "John Wick", re: /john wick/ },
-    { n: "Matrix", re: /\bmatrix\b/ },
-    { n: "Transformers", re: /transformers|bumblebee/ },
-    { n: "Rocky e Creed", re: /\brocky\b|\bcreed\b/ },
-    { n: "Toy Story", re: /toy story/ },
-    { n: "Shrek", re: /\bshrek\b/ },
-    { n: "Planeta dos Macacos", re: /planeta dos macacos|planet of the apes/ },
-    { n: "Duna", re: /\bduna\b|\bdune\b/ },
-    { n: "Alien e Predador", re: /\balien\b|\baliens\b|\bpredador\b|\bpredator\b|prometheus/ },
-    { n: "O Exterminador do Futuro", re: /exterminador do futuro|terminator/ }
+  var NATAL = {
+    cat: /\bnatal|christmas/,
+    re: /\bnatal(in[oa]s?)?\b|christmas|\bxmas\b|\bgrinch\b|papai noel|santa claus|esqueceram de mim|home alone|polar express|expresso polar|\bklaus\b|um duende em nova york|simplesmente amor|love actually|o amor nao tira ferias|milagre na rua 34|miracle on 34th/
+  };
+  // n = nome da fileira · ids = coleções do TMDB · q = palavras que a coleção precisa ter (confere o id;
+  // se falhar, procura a coleção por elas) · re = nome da saga no seu catálogo (casamento por nome + ano)
+  var SAGAS = [
+    // as 7 primeiras ficam sempre no topo, nesta ordem
+    { n: "Vingadores", ids: [86311], q: ["avengers"], re: /vingadores|avengers/ },
+    { n: "Homem-Aranha", ids: [556, 125574, 531241, 573436], q: ["spider man"], re: /homem[- ]?aranha|spider[- ]?man|aranhaverso|spider[- ]?verse/ },
+    { n: "Harry Potter", ids: [1241], q: ["harry potter"], re: /harry potter/ },
+    { n: "O Senhor dos Anéis", ids: [119], q: ["lord of the rings"], re: /senhor dos aneis|lord of the rings/ },
+    { n: "O Hobbit", ids: [121938], q: ["hobbit"], re: /\bhobbit\b/ },
+    { n: "Velozes e Furiosos", ids: [9485], q: ["fast furious"], re: /velozes|furiosos|fast (and|&|e) (the )?furious|\bfast (five|x)\b|\bfurious [0-9]|hobbs/ },
+    { n: "As Crônicas de Nárnia", ids: [420], q: ["narnia"], re: /narnia/ },
+    // as outras: as mais completas no seu catálogo aparecem primeiro
+    { n: "Star Wars", ids: [10], q: ["star wars"], re: /star wars|guerra nas estrelas/ },
+    { n: "Animais Fantásticos", ids: [435259], q: ["fantastic beasts"], re: /animais fantasticos|fantastic beasts/ },
+    { n: "Jurassic Park e Jurassic World", ids: [328], q: ["jurassic"], re: /jurassic|parque dos dinossauros/ },
+    { n: "Missão: Impossível", ids: [87359], q: ["mission impossible"], re: /missao[: -]+impossivel|mission[: -]+impossible/ },
+    { n: "007 · James Bond", ids: [645], q: ["james bond", "007"], re: /\b007\b|james bond/ },
+    { n: "Piratas do Caribe", ids: [295], q: ["pirates of the caribbean"], re: /piratas do caribe|pirates of the caribbean/ },
+    { n: "Jogos Vorazes", ids: [131635], q: ["hunger games"], re: /jogos vorazes|hunger games/ },
+    { n: "Crepúsculo", ids: [33514], q: ["twilight"], re: /crepusculo|twilight/ },
+    { n: "Homem de Ferro", ids: [131292], q: ["iron man"], re: /homem de ferro|iron man/ },
+    { n: "Capitão América", ids: [131295], q: ["captain america"], re: /capitao america|captain america/ },
+    { n: "Thor", ids: [131296], q: ["thor"], re: /\bthor\b/ },
+    { n: "Guardiões da Galáxia", ids: [284433], q: ["guardians of the galaxy"], re: /guardioes da galaxia|guardians of the galaxy/ },
+    { n: "Pantera Negra", ids: [529892], q: ["black panther"], re: /pantera negra|black panther/ },
+    { n: "Doutor Estranho", ids: [618529], q: ["doctor strange"], re: /doutor estranho|doctor strange/ },
+    { n: "Homem-Formiga", ids: [422834], q: ["ant man"], re: /homem[- ]formiga|ant[- ]man/ },
+    { n: "Deadpool", ids: [448150], q: ["deadpool"], re: /deadpool/ },
+    { n: "X-Men", ids: [748], q: ["x men"], re: /x[- ]men/ },
+    { n: "Wolverine", ids: [453993], q: ["wolverine", "logan"], re: /wolverine|^logan\b(?! lucky)/ },
+    { n: "Venom", ids: [558216], q: ["venom"], re: /\bvenom\b/ },
+    { n: "Batman: O Cavaleiro das Trevas", ids: [263], q: ["dark knight"], re: /batman|cavaleiro das trevas|dark knight/ },
+    { n: "Mulher-Maravilha", ids: [468552], q: ["wonder woman"], re: /mulher[- ]maravilha|wonder woman/ },
+    { n: "Aquaman", ids: [573693], q: ["aquaman"], re: /aquaman/ },
+    { n: "Coringa", ids: [], q: ["joker"], re: /\bcoringa\b|\bjoker\b/ },
+    { n: "Matrix", ids: [2344], q: ["matrix"], re: /\bmatrix\b/ },
+    { n: "John Wick", ids: [404609], q: ["john wick"], re: /john wick/ },
+    { n: "Transformers", ids: [8650], q: ["transformers"], re: /transformers|bumblebee/ },
+    { n: "Duna", ids: [726871], q: ["dune"], re: /\bduna\b|\bdune\b/ },
+    { n: "Avatar", ids: [87096], q: ["avatar"], re: /\bavatar\b/ },
+    { n: "Planeta dos Macacos", ids: [173710], q: ["planet of the apes", "apes"], re: /planeta dos macacos|planet of the apes/ },
+    { n: "Alien", ids: [8091], q: ["alien"], re: /\balien\b|\baliens\b|prometheus/ },
+    { n: "Predador", ids: [399], q: ["predator"], re: /predador|predator/ },
+    { n: "O Exterminador do Futuro", ids: [528], q: ["terminator"], re: /exterminador do futuro|terminator/ },
+    { n: "De Volta para o Futuro", ids: [264], q: ["back to the future"], re: /de volta para o futuro|back to the future/ },
+    { n: "Indiana Jones", ids: [84], q: ["indiana jones"], re: /indiana jones|cacadores da arca perdida|raiders of the lost ark/ },
+    { n: "O Poderoso Chefão", ids: [230], q: ["godfather"], re: /poderoso chefao|godfather/ },
+    { n: "Rocky", ids: [1575], q: ["rocky"], re: /\brocky\b/ },
+    { n: "Creed", ids: [553717], q: ["creed"], re: /\bcreed\b/ },
+    { n: "Rambo", ids: [5039], q: ["rambo"], re: /rambo/ },
+    { n: "Duro de Matar", ids: [1570], q: ["die hard"], re: /duro de matar|die hard/ },
+    { n: "Máquina Mortífera", ids: [945], q: ["lethal weapon"], re: /maquina mortifera|lethal weapon/ },
+    { n: "Mad Max", ids: [8945], q: ["mad max"], re: /mad max|\bfuriosa\b/ },
+    { n: "Os Mercenários", ids: [126125], q: ["expendables"], re: /os mercenarios|expendables/ },
+    { n: "Busca Implacável", ids: [135483], q: ["taken"], re: /busca implacavel|^taken\b/ },
+    { n: "Bad Boys", ids: [14890], q: ["bad boys"], re: /bad boys/ },
+    { n: "Kingsman", ids: [391860], q: ["kingsman"], re: /kingsman/ },
+    { n: "O Protetor", ids: [523855], q: ["equalizer"], re: /o protetor|equalizer/ },
+    { n: "Bourne", ids: [31562], q: ["bourne"], re: /bourne/ },
+    { n: "Truque de Mestre", ids: [382685], q: ["now you see me"], re: /truque de mestre|now you see me/ },
+    { n: "Onze Homens e um Segredo", ids: [304], q: ["ocean"], re: /homens e um segredo|oito mulheres e um segredo|ocean.?s (eleven|twelve|thirteen|8)/ },
+    { n: "Sherlock Holmes", ids: [102322], q: ["sherlock holmes"], re: /sherlock holmes/ },
+    { n: "A Hora do Rush", ids: [90863], q: ["rush hour"], re: /hora do rush|rush hour/ },
+    { n: "Homens de Preto", ids: [86055], q: ["men in black"], re: /homens de preto|men in black|\bmib\b/ },
+    { n: "Caça-Fantasmas", ids: [2980], q: ["ghostbusters"], re: /caca[- ]?fantasmas|ghostbusters/ },
+    { n: "Jumanji", ids: [495527], q: ["jumanji"], re: /jumanji/ },
+    { n: "Karatê Kid", ids: [8580], q: ["karate kid"], re: /karate kid/ },
+    { n: "Uma Noite no Museu", ids: [85861], q: ["night at the museum"], re: /uma noite no museu|night at the museum/ },
+    { n: "Se Beber, Não Case!", ids: [86119], q: ["hangover"], re: /se beber,? nao case|hangover/ },
+    { n: "Esqueceram de Mim", ids: [9888], q: ["home alone"], re: /esqueceram de mim|home alone/ },
+    { n: "Maze Runner", ids: [295130], q: ["maze runner"], re: /maze runner/ },
+    { n: "Divergente", ids: [283579], q: ["divergent"], re: /divergente|insurgente|convergente|divergent|insurgent|allegiant/ },
+    { n: "Percy Jackson", ids: [179919], q: ["percy jackson"], re: /percy jackson/ },
+    { n: "Cinquenta Tons", ids: [344830], q: ["fifty shades"], re: /cinquenta tons|fifty shades/ },
+    { n: "Invocação do Mal", ids: [313086], q: ["conjuring"], re: /invocacao do mal|conjuring/ },
+    { n: "Annabelle", ids: [402074], q: ["annabelle"], re: /annabelle/ },
+    { n: "A Freira", ids: [], q: ["the nun"], re: /\ba freira\b|\bthe nun\b/ },
+    { n: "It: A Coisa", ids: [477208], q: ["it"], re: /^it\b|\bit[: -]+(a coisa|capitulo|chapter)/ },
+    { n: "Sobrenatural", ids: [228446], q: ["insidious"], re: /sobrenatural|insidious/ },
+    { n: "Jogos Mortais", ids: [656], q: ["saw"], re: /jogos mortais|^saw\b/ },
+    { n: "Pânico", ids: [2602], q: ["scream"], re: /\bpanico\b|\bscream\b/ },
+    { n: "Premonição", ids: [8864], q: ["final destination"], re: /premonicao|final destination/ },
+    { n: "Uma Noite de Crime", ids: [256322], q: ["purge"], re: /uma noite de crime|the purge/ },
+    { n: "Atividade Paranormal", ids: [41437], q: ["paranormal activity"], re: /atividade paranormal|paranormal activity/ },
+    { n: "Anjos da Noite", ids: [2326], q: ["underworld"], re: /anjos da noite|underworld/ },
+    { n: "Resident Evil", ids: [17255], q: ["resident evil"], re: /resident evil/ },
+    { n: "Halloween", ids: [], q: ["halloween"], re: /halloween/ },
+    { n: "Sexta-Feira 13", ids: [], q: ["friday the 13th"], re: /sexta[- ]feira 13|friday the 13th/ },
+    { n: "A Hora do Pesadelo", ids: [], q: ["nightmare on elm street"], re: /hora do pesadelo|nightmare on elm street/ },
+    { n: "Kill Bill", ids: [2883], q: ["kill bill"], re: /kill bill/ },
+    { n: "300", ids: [125570], q: ["300"], re: /^300\b/ },
+    { n: "Gladiador", ids: [], q: ["gladiator"], re: /gladiador|gladiator/ },
+    { n: "Top Gun", ids: [], q: ["top gun"], re: /top gun/ },
+    { n: "Toy Story", ids: [10194], q: ["toy story"], re: /toy story/ },
+    { n: "Shrek", ids: [2150], q: ["shrek"], re: /\bshrek\b/ },
+    { n: "Gato de Botas", ids: [], q: ["puss in boots"], re: /gato de botas|puss in boots/ },
+    { n: "Meu Malvado Favorito", ids: [86066], q: ["despicable me"], re: /meu malvado favorito|despicable me/ },
+    { n: "Minions", ids: [544669], q: ["minions"], re: /\bminions?\b/ },
+    { n: "A Era do Gelo", ids: [8354], q: ["ice age"], re: /era do gelo|ice age/ },
+    { n: "Madagascar", ids: [14740], q: ["madagascar"], re: /madagascar/ },
+    { n: "Kung Fu Panda", ids: [77816], q: ["kung fu panda"], re: /kung fu panda/ },
+    { n: "Como Treinar o Seu Dragão", ids: [89137], q: ["how to train your dragon"], re: /como treinar o seu dragao|how to train your dragon/ },
+    { n: "Frozen", ids: [386382], q: ["frozen"], re: /\bfrozen\b/ },
+    { n: "Procurando Nemo e Dory", ids: [137697], q: ["finding"], re: /procurando (nemo|dory)|finding (nemo|dory)/ },
+    { n: "Carros", ids: [87118], q: ["cars"], re: /^carros\b|^cars\b/ },
+    { n: "Os Incríveis", ids: [468222], q: ["incredibles"], re: /os incriveis|incredibles/ },
+    { n: "Divertida Mente", ids: [], q: ["inside out"], re: /divertida mente|inside out/ },
+    { n: "Moana", ids: [], q: ["moana"], re: /\bmoana\b/ },
+    { n: "Zootopia", ids: [], q: ["zootopia", "zootropolis"], re: /zootopia|zootropolis/ },
+    { n: "Detona Ralph", ids: [], q: ["wreck it ralph", "ralph"], re: /detona ralph|wreck.?it ralph|ralph breaks/ },
+    { n: "Hotel Transilvânia", ids: [185103], q: ["hotel transylvania"], re: /hotel transilvania|hotel transylvania/ },
+    { n: "Trolls", ids: [], q: ["trolls"], re: /\btrolls\b/ },
+    { n: "O Rei Leão", ids: [94032], q: ["lion king"], re: /rei leao|lion king|\bmufasa\b/ },
+    { n: "Malévola", ids: [], q: ["maleficent"], re: /malevola|maleficent/ },
+    { n: "Sonic", ids: [720879], q: ["sonic"], re: /\bsonic\b/ },
+    { n: "Mamma Mia!", ids: [], q: ["mamma mia"], re: /mamma mia/ },
+    { n: "Tropa de Elite", ids: [], q: ["elite squad", "tropa de elite"], re: /tropa de elite|elite squad/ },
+    { n: "Minha Mãe é uma Peça", ids: [], q: ["my mom is a character", "minha mae e uma peca"], re: /minha mae e uma peca/ }
   ];
-  var FRANCH_ANY = new RegExp(FRANCH.map(function (f) { return "(?:" + f.re.source + ")"; }).join("|"));
-  // [id do gênero no TMDB, título da fileira, regra no nome da categoria]
-  var MGEN = [[28, "Filmes de ação", /acao|action/], [27, "Filmes de terror", /terror|horror/], [35, "Filmes de comédia", /comedia|comedy/],
-    [18, "Filmes de drama", /drama/], [53, "Filmes de suspense", /suspense|thriller/], [10749, "Filmes de romance", /romance|romantic/],
-    [878, "Filmes de ficção científica", /ficcao|sci-?fi/], [80, "Filmes policiais", /policia|crime/], [16, "Filmes de animação", /anima|desenho/],
-    [14, "Filmes de fantasia", /fantasia|fantasy/], [10751, "Filmes para a família", /famili/], [99, "Documentários", /document/]];
-  // séries de terror não têm gênero próprio no TMDB: usa a palavra-chave "horror"
-  var SGEN = [["kw:horror", "Séries de terror", /terror|horror/], [18, "Séries de drama", /drama/], [35, "Séries de comédia", /comedia|comedy|sitcom/],
-    [80, "Séries policiais", /crime|policia/], [10759, "Séries de ação e aventura", /acao|action|aventura|adventure/],
-    [10765, "Séries de ficção e fantasia", /ficcao|sci-?fi|fantasia|fantasy/], [9648, "Séries de mistério", /misterio|mystery/],
-    [16, "Animações e animes", /anima|anime|desenho/], [99, "Séries documentais", /document/], [10764, "Reality shows", /reality/]];
-  var COLL = { ts: 0, basis: "", rows: [] }, collRunning = false, COLL_ST = { phase: "", at: 0, todo: 0, done: 0 };
+  var SAGA_TOP = 7;
+  var SAGA_ANY = new RegExp(SAGAS.map(function (s) { return "(?:" + s.re.source + ")"; }).join("|"));
+  var COLL = { ts: 0, basis: "", rows: [] }, collRunning = false, COLL_ST = { phase: "", at: 0, todo: 0, done: 0, stot: 0, sdone: 0 };
   function collKey() { return "coll" + (PROF.kids ? ":k" : ""); }
-  function collBasis() { return "v2|" + ((CAT && CAT.ts) || 0) + "|" + (PROF.kids ? 1 : 0); }
+  function collBasis() { return "v3|" + ((CAT && CAT.ts) || 0) + "|" + (PROF.kids ? 1 : 0); }
   function natalSeason() { var d = new Date(), m = d.getMonth(), day = d.getDate(); return (m === 10 && day >= 15) || m === 11 || (m === 0 && day <= 6); }
   function gentle(ms) {                                     // pausa entre pedidos; espera o vídeo terminar
     return new Promise(function (res) { (function w() { if (screen === "player") setTimeout(w, 5000); else setTimeout(res, ms || 250); })(); });
-  }
-  function horrorKw() {
-    return dbGet("tm", "kw:horror").then(function (c) {
-      if (c && c.id) return c.id;
-      return tmGet("/search/keyword", { query: "horror" }).then(function (r) {
-        var l = (r && r.results) || [], x = l.filter(function (k) { return k.name === "horror"; })[0] || l[0];
-        if (x) dbPut("tm", "kw:horror", { id: x.id });
-        return x ? x.id : 0;
-      });
-    }).then(null, function () { return 0; });
-  }
-  // títulos populares de um gênero no TMDB (3 páginas), guardados por 14 dias → {ts, l}
-  var DISC_TTL = 14 * 86400000;
-  function discKey(tv, gid) { return "disc:" + (tv ? "tv:" : "mv:") + gid; }
-  function discCached(tv, gid) {
-    return dbGet("tm", discKey(tv, gid)).then(function (c) { return c && c.l ? c : { ts: 0, l: [] }; }, function () { return { ts: 0, l: [] }; });
-  }
-  function discover(tv, gid) {
-    var k = discKey(tv, gid);
-    return dbGet("tm", k).then(function (c) {
-      if (c && c.l && Date.now() - c.ts < DISC_TTL) return c;
-      return (String(gid).indexOf("kw:") === 0 ? horrorKw() : Promise.resolve(gid)).then(function (id) {
-        if (!id) return c && c.l ? c : { ts: 0, l: [] };
-        var out = [], p = 1;
-        function page() {
-          var q = { sort_by: "popularity.desc", page: p, "vote_count.gte": tv ? 20 : 60 };
-          if (String(gid).indexOf("kw:") === 0) q.with_keywords = id; else q.with_genres = id;
-          return tmGet(tv ? "/discover/tv" : "/discover/movie", q).then(function (r) {
-            out = out.concat(tmConv(r));
-            if (++p <= 3 && r && r.total_pages >= p) return gentle(250).then(page);
-          });
-        }
-        return page().then(function () { var n = { ts: Date.now(), l: out }; dbPut("tm", k, n); return n; },
-          function () { return c && c.l ? c : { ts: 0, l: [] }; });
-      });
-    }).then(null, function () { return { ts: 0, l: [] }; });
   }
   function dedupe(entries, byYear) {
     var seen = {}, out = [];
@@ -3679,9 +3729,150 @@
     return out;
   }
   function eSnap(e) { return { t: e.t, c: e.c, o: e.o }; }
-  /* Registro das coleções: o que cada categoria rendeu (sagas, gêneros, títulos do TMDB) fica salvo.
+
+  // ---- coleções do TMDB (guardadas 30 dias) ----
+  var COL_TTL = 30 * 86400000;
+  function byDate(a, b) { var x = a.d || "9999", y = b.d || "9999"; return x < y ? -1 : x > y ? 1 : 0; }
+  function colConv(r) {
+    var l = ((r && r.parts) || []).map(function (x) {
+      return { k: normKey(x.title || ""), ok: normKey(x.original_title || ""), y: parseInt(String(x.release_date || "").substring(0, 4), 10) || 0, d: x.release_date || "", id: x.id || 0 };
+    });
+    l.sort(byDate);
+    return { nm: (r && r.name) || "", l: l };
+  }
+  // a coleção é a esperada? o nome ou os títulos dos filmes têm todas as palavras de uma das opções de q
+  function colOk(c, qs) {
+    var txt = " " + normKey(c.nm) + " " + c.l.map(function (p) { return p.k + " " + p.ok; }).join(" ") + " ";
+    return qs.some(function (q) { return q.split(" ").every(function (w) { return txt.indexOf(" " + w + " ") >= 0; }); });
+  }
+  function colGet(id, fetch) {
+    var k = "col2:" + id;
+    return dbGet("tm", k).then(null, function () { return null; }).then(function (c) {
+      if (c && c.l && (!fetch || Date.now() - c.ts < COL_TTL)) return c;
+      if (!fetch) return null;
+      return gentle(120).then(function () { return withTimeout(tmGet("/collection/" + id, {}), 20000); }).then(function (r) {
+        var n = colConv(r); n.ts = Date.now(); n.id = id; dbPut("tm", k, n); return n;
+      }, function (e) {
+        if (/HTTP 404/.test(String(e && e.message))) { var z = { ts: Date.now(), id: id, nm: "", l: [] }; dbPut("tm", k, z); return z; }   // id que não existe
+        return c && c.l ? c : null;
+      });
+    });
+  }
+  // id da coleção pelo nome (quando o id da lista não serve)
+  function colSearch(qs, fetch) {
+    var k = "colq:" + qs[0];
+    return dbGet("tm", k).then(null, function () { return null; }).then(function (c) {
+      if (c && (!fetch || Date.now() - c.ts < COL_TTL)) return c.id;
+      if (!fetch) return 0;
+      var i = 0;
+      function next() {
+        if (i >= qs.length) return 0;
+        var q = qs[i++], ws = q.split(" ");
+        return gentle(120).then(function () { return withTimeout(tmGet("/search/collection", { query: q, language: "en-US" }), 20000); }).then(function (r) {
+          var hit = 0;
+          ((r && r.results) || []).some(function (x) {
+            var t = " " + normKey((x.original_name || "") + " " + (x.name || "")) + " ";
+            if (ws.every(function (w) { return t.indexOf(" " + w + " ") >= 0; })) { hit = x.id; return true; }
+            return false;
+          });
+          return hit || next();
+        });
+      }
+      return next().then(function (id) { dbPut("tm", k, { ts: Date.now(), id: id }); return id; }, function () { return c ? c.id : 0; });
+    });
+  }
+  // filmes de cada saga (em ordem de lançamento) + mapas para casar com o catálogo
+  function loadSagas(fetch) {
+    var parts = SAGAS.map(function () { return []; }), stamp = [], i = 0;
+    if (!hasTmdb()) return Promise.resolve(sagaMap(parts, "none"));
+    COLL_ST.stot = SAGAS.length; COLL_ST.sdone = 0;
+    function one(si) {
+      var s = SAGAS[si], got = [];
+      function take(c, trusted) { if (c && c.l && c.l.length && (trusted || colOk(c, s.q))) { got.push(c); return true; } return false; }
+      var chain = Promise.resolve();
+      (s.ids || []).forEach(function (id) { chain = chain.then(function () { return colGet(id, fetch).then(function (c) { take(c, false); }); }); });
+      return chain.then(function () {
+        if (got.length) return;
+        return colSearch(s.q, fetch).then(function (id) { if (id) return colGet(id, fetch).then(function (c) { take(c, true); }); });
+      }).then(function () {
+        var all = [], seen = {};
+        got.forEach(function (c) {
+          stamp.push(c.id + "@" + c.ts);
+          c.l.forEach(function (p) { var kk = p.id || p.k + p.y; if (!seen[kk]) { seen[kk] = 1; all.push(p); } });
+        });
+        parts[si] = all.sort(byDate);
+      });
+    }
+    function next() {
+      if (i >= SAGAS.length) return sagaMap(parts, stamp.join(",") || "none");
+      var si = i++;
+      return one(si).then(null, function () {}).then(function () { COLL_ST.sdone = i; return next(); });
+    }
+    return next();
+  }
+  // palavras do título sem "e/de/o/the…": "Velozes e Furiosos 6" = "Velozes & Furiosos 6"
+  var STOPW = { e: 1, a: 1, o: 1, as: 1, os: 1, de: 1, da: 1, do: 1, das: 1, dos: 1, the: 1, of: 1, and: 1, um: 1, uma: 1, no: 1, na: 1, em: 1 };
+  function toks(k) { var o = {}; String(k || "").split(" ").forEach(function (w) { if (w && !STOPW[w]) o[w] = 1; }); return o; }
+  function tkey(t) { return Object.keys(t).sort().join(" "); }
+  // parecença entre dois títulos (0–1); um número do filme da saga que falta no título derruba
+  function tsim(it, pt) {
+    var n = 0, u = 0, w;
+    for (w in pt) if (pt.hasOwnProperty(w)) { u++; if (it[w]) n++; else if (/^\d+$/.test(w)) return 0; }
+    for (w in it) if (it.hasOwnProperty(w) && !pt[w]) u++;
+    return u ? n / u : 0;
+  }
+  function uniqIdx(P, f) { var r = -1; for (var i = 0; i < P.length; i++) if (f(P[i])) { if (r === -1) r = i; else return -2; } return r; }
+  // qual filme da saga é este título: mesmo nome (sem e/de/o) → mesmo ano → ano ±1 → nome parecido
+  function partOf(P, y, tk) {
+    var sk = tkey(tk), i, r;
+    for (i = 0; i < P.length; i++) if ((P[i].sk === sk || P[i].sko === sk) && (!y || !P[i].y || Math.abs(P[i].y - y) <= 1)) return i;
+    if (y) {
+      r = uniqIdx(P, function (p) { return p.y === y; }); if (r >= 0) return r;
+      if (r === -1) { r = uniqIdx(P, function (p) { return p.y && Math.abs(p.y - y) === 1; }); if (r >= 0) return r; }
+    }
+    var best = -1, bs = 0, tie = false;
+    for (i = 0; i < P.length; i++) {
+      var sc = Math.max(tsim(tk, P[i].tk), tsim(tk, P[i].tko));
+      if (sc > bs + 0.001) { best = i; bs = sc; tie = false; } else if (Math.abs(sc - bs) <= 0.001 && sc > 0) tie = true;
+    }
+    return bs >= 0.7 && !tie ? best : -1;
+  }
+  function sagaMap(parts, stamp) {
+    var map = {}, idmap = {};
+    parts.forEach(function (l, si) {
+      l.forEach(function (p, pi) {
+        p.tk = toks(p.k); p.tko = toks(p.ok); p.sk = tkey(p.tk); p.sko = tkey(p.tko);
+        var v = [si, pi];
+        if (p.id) (idmap[p.id] || (idmap[p.id] = [])).push(v);
+        if (p.k) (map[p.k] || (map[p.k] = [])).push(v);
+        if (p.ok && p.ok !== p.k) (map[p.ok] || (map[p.ok] = [])).push(v);
+      });
+    });
+    return { stamp: stamp, parts: parts, map: map, idmap: idmap };
+  }
+  // em qual saga (e qual filme dela) este título está: id do TMDB → nome → nome da saga + ano
+  function sagaHits(o, n, key, D) {
+    var v, out = [], y = o.y || 0, si, pi;
+    if (o.t && (v = D.idmap[o.t])) return v;
+    if (key && (v = D.map[key])) {
+      for (var h = 0; h < v.length; h++) { var p = D.parts[v[h][0]][v[h][1]]; if (!y || !p.y || Math.abs(p.y - y) <= 1) out.push(v[h]); }
+      if (out.length) return out;
+    }
+    if (!SAGA_ANY.test(n)) return out;
+    var tk = null;
+    for (si = 0; si < SAGAS.length; si++) {
+      if (!SAGAS[si].re.test(n)) continue;
+      var P = D.parts[si];
+      if (!P.length) { out.push([si, -1]); continue; }      // sem dados do TMDB: entra pela ordem do ano
+      pi = partOf(P, y, tk || (tk = toks(key || normKey(o.n))));
+      if (pi >= 0) out.push([si, pi]);
+    }
+    return out;
+  }
+
+  /* Registro das coleções: o que cada categoria rendeu fica salvo na TV.
      Na atualização só as categorias que mudaram são lidas de novo; o resto vem do registro. */
-  var COLL_LOG_V = 2;
+  var COLL_LOG_V = 3;
   function collLogKey() { return "collLog" + (PROF.kids ? ":k" : ""); }
   function catSig(t, c) { var e = catEntry(t, c); return e ? (e.h ? "h" + e.h : "t" + (e.ts || 0)) + ":" + (e.n || 0) : ""; }
   function readCat(t, c, cb) {
@@ -3695,60 +3886,21 @@
       cb(arr, keys && keys.length === arr.length ? keys : null);
     }, function () { cb(null); });
   }
-  // listas do TMDB por gênero → mapa nome → [gênero, ano, posição]; fetch=false usa só o que já está salvo
-  function loadDisc(fetch) {
-    var all = MGEN.map(function (g) { return [false, g[0]]; }).concat(SGEN.map(function (g) { return [true, g[0]]; }));
-    if (!hasTmdb()) return Promise.resolve({ stamp: "none", map: null });
-    var out = [], i = 0, t0 = Date.now();
-    function next() {
-      if (i >= all.length) return done();
-      var x = all[i++];
-      var p = fetch && Date.now() - t0 < 4 * 60000 ? gentle(150).then(function () { return discover(x[0], x[1]); }) : discCached(x[0], x[1]);
-      return p.then(function (r) { out.push(r || { ts: 0, l: [] }); return next(); });
-    }
-    function done() {
-      var map = {}, stamp = [];
-      out.forEach(function (r, gi) {
-        stamp.push(r.ts || 0);
-        (r.l || []).forEach(function (x, rank) {
-          if (x[0]) (map[x[0]] || (map[x[0]] = [])).push([gi, x[2], rank]);
-          if (x[1] && x[1] !== x[0]) (map[x[1]] || (map[x[1]] = [])).push([gi, x[2], rank]);
-        });
-      });
-      return { stamp: stamp.join(","), map: map };
-    }
-    return next();
-  }
-  function byRate(a, b) { return (b.o.r || 0) - (a.o.r || 0) || (b.o.a || 0) - (a.o.a || 0); }
-  // o que UMA categoria rende: f = sagas, g = gênero pelo nome da categoria/servidor, m = gênero pelo TMDB
-  function scanOne(t, c, arr, keys, map) {
-    var cn = norm(CATNAME[t + ":" + c] || ""), isTv = t === "series", catNatal = /\bnatal|christmas/.test(cn);
-    var off = isTv ? MGEN.length : 0, NG = isTv ? SGEN.length : MGEN.length;
-    var fr = {}, gc = {}, tm = {}, catG = [], g;
-    if (!isTv) for (g = 0; g < MGEN.length; g++) if (MGEN[g][2].test(cn)) catG.push(g);
+  // o que UMA categoria rende: n = Natal, s = {saga: [[filme da saga, título]]}
+  function scanOne(t, c, arr, keys, D) {
+    var cn = norm(CATNAME[t + ":" + c] || ""), catNatal = NATAL.cat.test(cn), isMv = t === "movie", nat = [], sg = {};
     for (var j = 0; j < arr.length; j++) {
       var o = arr[j]; if (!o) continue;
-      var kk = keys && keys[j], n = kk ? kk[0] : norm(o.n), key = kk ? kk[1] : normKey(o.n), e = { t: t, c: c, o: o };
-      if (catNatal || FRANCH_ANY.test(n)) {
-        for (var f = 0; f < FRANCH.length; f++) if (FRANCH[f].re.test(n) || (FRANCH[f].cat && FRANCH[f].cat.test(cn))) (fr[f] || (fr[f] = [])).push(e);
-      }
-      var gl = catG;
-      if (isTv) { gl = []; var gt = cn + " " + norm(o.g || ""); for (g = 0; g < SGEN.length; g++) if (SGEN[g][2].test(gt)) gl.push(g); }
-      for (g = 0; g < gl.length; g++) (gc[gl[g]] || (gc[gl[g]] = [])).push(e);
-      var hits = map && key ? map[key] : null;
-      if (hits) for (var h = 0; h < hits.length; h++) {
-        var gi = hits[h][0] - off;
-        if (gi < 0 || gi >= NG) continue;
-        if (hits[h][1] && o.y && Math.abs(hits[h][1] - o.y) > 1) continue;
-        (tm[gi] || (tm[gi] = [])).push([hits[h][2], e]);
-      }
+      var kk = keys && keys[j], n = kk ? kk[0] : norm(o.n), e = { t: t, c: c, o: o };
+      if (catNatal || NATAL.re.test(n)) nat.push(e);
+      if (!isMv) continue;
+      var hits = sagaHits(o, n, kk ? kk[1] : normKey(o.n), D);
+      for (var h = 0; h < hits.length; h++) (sg[hits[h][0]] || (sg[hits[h][0]] = [])).push([hits[h][1], e]);
     }
-    for (g in gc) if (gc.hasOwnProperty(g)) gc[g] = gc[g].sort(byRate).slice(0, 40);
-    for (g in tm) if (tm.hasOwnProperty(g)) tm[g] = tm[g].sort(function (a, b) { return a[0] - b[0]; }).slice(0, 40);
-    for (g in fr) if (fr.hasOwnProperty(g)) fr[g] = fr[g].slice(0, 60);
-    return { f: fr, g: gc, m: tm };
+    for (var s in sg) if (sg.hasOwnProperty(s)) sg[s] = sg[s].slice(0, 80);
+    return { n: nat.slice(0, 80), s: sg };
   }
-  // passa pelas categorias; só lê de novo as que mudaram (ou se as listas do TMDB mudaram)
+  // passa pelas categorias; só lê de novo as que mudaram (ou se as sagas do TMDB mudaram)
   function scanCats(LOG, D, force, onStep) {
     var jobs = [], seen = {}, changed = false;
     ["movie", "series"].forEach(function (t) { (CAT.cats[t] || []).forEach(function (c) { if (c.n !== 0 && catOk(t, c.id)) jobs.push([t, c.id]); }); });
@@ -3765,9 +3917,8 @@
       function next() {
         if (i >= todo.length) { LOG.ts = Date.now(); dbPut("kv", collLogKey(), LOG); return res(true); }
         var t = todo[i][0], c = todo[i][1]; i++;
-        readCat(t, c, function (arr) {
-          var keys = arguments[1];
-          if (arr) LOG.cats[ck(t, c)] = { s: catSig(t, c), d: D.stamp, r: scanOne(t, c, arr, keys, D.map) };
+        readCat(t, c, function (arr, keys) {
+          if (arr) LOG.cats[ck(t, c)] = { s: catSig(t, c), d: D.stamp, r: scanOne(t, c, arr, keys, D) };
           COLL_ST.done = i;
           if (Date.now() - lastSave > 10000) { lastSave = Date.now(); dbPut("kv", collLogKey(), LOG); if (onStep) onStep(); }   // salva o andamento
           setTimeout(function () { idleWait(next); }, 0);
@@ -3776,63 +3927,67 @@
       idleWait(next);
     });
   }
+  // versão preferida quando o mesmo filme está em mais de uma categoria: dublado/dual, depois 4K
+  function qScore(e) { var q = (e.o.q || "") + (CATQ[e.t + ":" + e.c] || ""); return (/[D2]/.test(q) ? 2 : 0) + (/4/.test(q) ? 1 : 0); }
   // junta o registro de todas as categorias nas fileiras da aba Coleções
-  function publishLog(LOG) {
-    var NG = MGEN.length + SGEN.length, fr = FRANCH.map(function () { return []; }), gc = [], tmh = [], i;
-    for (i = 0; i < NG; i++) { gc.push([]); tmh.push([]); }
-    for (var k in LOG.cats) if (LOG.cats.hasOwnProperty(k)) {
-      var r = LOG.cats[k].r, off = k.indexOf("series:") === 0 ? MGEN.length : 0, x;
-      for (x in r.f) if (r.f.hasOwnProperty(x) && fr[+x]) fr[+x] = fr[+x].concat(r.f[x]);
-      for (x in r.g) if (r.g.hasOwnProperty(x) && gc[off + +x]) gc[off + +x] = gc[off + +x].concat(r.g[x]);
-      for (x in r.m) if (r.m.hasOwnProperty(x) && tmh[off + +x]) tmh[off + +x] = tmh[off + +x].concat(r.m[x]);
+  function publishLog(LOG, D) {
+    var nat = [], hits = SAGAS.map(function () { return []; }), k, x;
+    for (k in LOG.cats) if (LOG.cats.hasOwnProperty(k)) {
+      var ce = LOG.cats[k];
+      if (!ce.r || ce.d !== D.stamp) continue;
+      nat = nat.concat(ce.r.n || []);
+      for (x in ce.r.s) if (ce.r.s.hasOwnProperty(x) && hits[+x]) hits[+x] = hits[+x].concat(ce.r.s[x]);
     }
-    var rows = [];
-    FRANCH.forEach(function (f, i) {
-      var l = dedupe(fr[i], true);
-      if (l.length >= 2) rows.push({ t: f.n, g: f.g || "saga", l: l.slice(0, 40).map(eSnap) });
+    var rows = [], today = new Date().toISOString().substring(0, 10);
+    var nl = dedupe(nat, true);
+    if (nl.length >= 2) rows.push({ t: "Especial de Natal", g: "natal", l: nl.slice(0, 40).map(eSnap) });
+    var sag = [];
+    SAGAS.forEach(function (s, si) {
+      var P = D.parts[si] || [], H = hits[si], l, ord;
+      if (P.length) {
+        var best = {};
+        H.forEach(function (h) { if (h[0] < 0 || !P[h[0]]) return; var b = best[h[0]]; if (!b || qScore(h[1]) > qScore(b)) best[h[0]] = h[1]; });
+        ord = Object.keys(best).map(Number).sort(function (a, b) { return a - b; });
+        l = ord.map(function (pi) { return best[pi]; });
+        ord = ord.map(function (pi) { return pi + 1; });
+      } else {
+        l = dedupe(H.map(function (h) { return h[1]; }), true);
+        ord = l.map(function (e, i) { return i + 1; });
+      }
+      if (l.length < 2) return;
+      var tot = P.filter(function (p) { return p.d && p.d <= today; }).length;
+      sag.push({ t: s.n, g: "saga", si: si, tot: Math.max(tot, l.length), p: ord.slice(0, 40), l: l.slice(0, 40).map(eSnap) });
     });
-    for (i = 0; i < NG; i++) {
-      var isTv = i >= MGEN.length, title = isTv ? SGEN[i - MGEN.length][1] : MGEN[i][1], seen = {}, l = [];
-      var add = function (e) {
-        var nk = e.t + ":" + normKey(e.o.n) + ":" + (e.o.y || "");
-        if (!seen[nk] && l.length < 40) { seen[nk] = 1; l.push(eSnap(e)); }
-      };
-      tmh[i].sort(function (a, b) { return a[0] - b[0]; }).forEach(function (h) { add(h[1]); });
-      gc[i].sort(byRate).forEach(add);
-      if (l.length >= 5) rows.push({ t: title, g: isTv ? "sg" : "mg", l: l });
-    }
-    COLL = { ts: Date.now(), basis: collBasis(), rows: rows };
+    var top = sag.filter(function (r) { return r.si < SAGA_TOP; }), rest = sag.filter(function (r) { return r.si >= SAGA_TOP; });
+    rest.sort(function (a, b) { return (b.l.length - a.l.length) || (a.si - b.si); });
+    COLL = { ts: Date.now(), basis: collBasis(), rows: rows.concat(top, rest) };
     dbPut("kv", collKey(), COLL);
     pagesDirty = true; scheduleRebuild();
   }
   function computeColl(force) {
     if (collRunning || !CAT || !CAT.ts) return Promise.resolve();
     if (!force && COLL.basis === collBasis() && Date.now() - COLL.ts < 3 * 86400000) return Promise.resolve();
-    collRunning = true; COLL_ST.phase = "idx"; COLL_ST.at = Date.now(); COLL_ST.todo = 0; COLL_ST.done = 0;
-    var LOG, D0;
+    collRunning = true; COLL_ST.phase = "idx"; COLL_ST.at = Date.now(); COLL_ST.todo = COLL_ST.done = 0; COLL_ST.stot = COLL_ST.sdone = 0;
+    var LOG, D;
     return dbGet("kv", collLogKey()).then(function (l) {
       LOG = l && l.v === COLL_LOG_V && l.cats ? l : { v: COLL_LOG_V, ts: 0, cats: {} };
-      return loadDisc(false);                               // listas do TMDB já salvas (sem esperar a internet)
+      COLL_ST.phase = "tmdb";
+      return loadSagas(true);                               // do cache; baixa só o que falta ou venceu (1x por mês)
     }).then(function (d) {
-      D0 = d;
-      return scanCats(LOG, D0, force, function () { publishLog(LOG); });
+      D = d;
+      return scanCats(LOG, D, force, function () { publishLog(LOG, D); });
     }).then(function (changed) {
-      if (changed || !COLL.rows.length || COLL.basis !== collBasis()) publishLog(LOG);
-      if (!hasTmdb()) return;
-      COLL_ST.phase = "tmdb";                               // listas vencidas ou faltando: baixa devagar
-      return loadDisc(true).then(function (D1) {
-        if (D1.stamp === D0.stamp) return;
-        return scanCats(LOG, D1, false, function () { publishLog(LOG); }).then(function () { publishLog(LOG); });
-      });
+      if (changed || !COLL.rows.length || COLL.basis !== collBasis()) publishLog(LOG, D);
     }).then(function () { collRunning = false; COLL_ST.phase = "done"; }, function () { collRunning = false; COLL_ST.phase = "done"; });
   }
   function collRows() {
-    var out = { natal: null, sagas: [], genres: [] };
+    var out = { natal: null, sagas: [] };
     (COLL.rows || []).forEach(function (r) {
-      var l = r.l.map(unsnap).filter(function (x) { return x && catOk(x.type, x.cat); });
+      if (r.g !== "natal" && r.g !== "saga") return;
+      var l = [];
+      r.l.forEach(function (s, i) { var x = unsnap(s); if (x && catOk(x.type, x.cat)) { x._ord = r.p ? r.p[i] : i + 1; l.push(x); } });
       if (r.g === "natal") { if (l.length >= 2) out.natal = l; }
-      else if (r.g === "saga") { if (l.length >= 2) out.sagas.push({ t: r.t, l: l }); }
-      else if (l.length >= 5) out.genres.push({ t: r.t, l: l });
+      else if (l.length >= 2) out.sagas.push({ t: r.t, l: l, sub: r.tot > l.length ? l.length + " de " + r.tot + " filmes" : l.length + " filmes" });
     });
     return out;
   }
