@@ -993,8 +993,18 @@
     var nT = 0; ["movie", "series"].forEach(function (t) { (CAT.cats[t] || []).forEach(function (c) { nT += c.n || 0; }); });
     return "Não encontrei sagas no seu catálogo" + (nT ? " (" + fmtN(nT) + " títulos)" : "") + '.<br><span class="hint">Cada coleção junta os filmes de uma saga (Harry Potter, Velozes e Furiosos, Nárnia…) que existem na sua lista.</span>' + ver;
   }
-  setInterval(function () {                                 // atualiza o progresso enquanto a aba vazia está aberta
-    if (screen === "home" && page() && page().id === "coll" && !secs().length) emptyCheck();
+  var collStatusOn = false;
+  setInterval(function () {                                 // atualiza o progresso da aba Coleções
+    var on = screen === "home" && page() && page().id === "coll";
+    if (on && !secs().length) emptyCheck();
+    if (Sync.running) { collStatusOn = false; return; }
+    if (!on) { if (collStatusOn) { collStatusOn = false; idleStatus(); } return; }
+    var st = COLL_ST, inf = COLL.info, txt;
+    if (collRunning) txt = st.phase === "scan" ? "Coleções · procurando sagas " + st.done + "/" + st.todo : st.phase === "tmdb" ? "Coleções · buscando sagas no TMDB " + st.sdone + "/" + st.stot : "Coleções · preparando…";
+    else if (inf) txt = inf.sg + (inf.sg === 1 ? " saga" : " sagas") + " · TMDB " + inf.tm + "/" + inf.of + " · " + inf.cats + " categorias" + (inf.fail ? " · " + inf.fail + " não abriram" : "");
+    else txt = "";
+    if (txt && UPD.mine) txt += " · v" + UPD.mine;
+    syncStatus(esc(txt)); collStatusOn = true;
   }, 1500);
 
   // ---- destaque ----
@@ -3750,7 +3760,7 @@
     return dbGet("tm", k).then(null, function () { return null; }).then(function (c) {
       if (c && c.l && (!fetch || Date.now() - c.ts < COL_TTL)) return c;
       if (!fetch) return null;
-      return gentle(120).then(function () { return withTimeout(tmGet("/collection/" + id, {}), 20000); }).then(function (r) {
+      return gentle(40).then(function () { return withTimeout(tmGet("/collection/" + id, {}), 20000); }).then(function (r) {
         var n = colConv(r); n.ts = Date.now(); n.id = id; dbPut("tm", k, n); return n;
       }, function (e) {
         if (/HTTP 404/.test(String(e && e.message))) { var z = { ts: Date.now(), id: id, nm: "", l: [] }; dbPut("tm", k, z); return z; }   // id que não existe
@@ -3768,7 +3778,7 @@
       function next() {
         if (i >= qs.length) return 0;
         var q = qs[i++], ws = q.split(" ");
-        return gentle(120).then(function () { return withTimeout(tmGet("/search/collection", { query: q, language: "en-US" }), 20000); }).then(function (r) {
+        return gentle(40).then(function () { return withTimeout(tmGet("/search/collection", { query: q, language: "en-US" }), 20000); }).then(function (r) {
           var hit = 0;
           ((r && r.results) || []).some(function (x) {
             var t = " " + normKey((x.original_name || "") + " " + (x.name || "")) + " ";
@@ -3803,12 +3813,17 @@
         parts[si] = all.sort(byDate);
       });
     }
-    function next() {
-      if (i >= SAGAS.length) return sagaMap(parts, stamp.join(",") || "none");
+    var done = 0;
+    function worker() {                                     // 4 sagas ao mesmo tempo
+      if (i >= SAGAS.length) return Promise.resolve();
       var si = i++;
-      return one(si).then(null, function () {}).then(function () { COLL_ST.sdone = i; return next(); });
+      return one(si).then(null, function () {}).then(function () { COLL_ST.sdone = ++done; return worker(); });
     }
-    return next();
+    return Promise.all([worker(), worker(), worker(), worker()]).then(function () {
+      stamp.sort();
+      COLL_ST.tm = parts.filter(function (l) { return l.length; }).length;
+      return sagaMap(parts, stamp.join(",") || "none");
+    });
   }
   // palavras do título sem "e/de/o/the…": "Velozes e Furiosos 6" = "Velozes & Furiosos 6"
   var STOPW = { e: 1, a: 1, o: 1, as: 1, os: 1, de: 1, da: 1, do: 1, das: 1, dos: 1, the: 1, of: 1, and: 1, um: 1, uma: 1, no: 1, na: 1, em: 1 };
@@ -3875,11 +3890,15 @@
   var COLL_LOG_V = 3;
   function collLogKey() { return "collLog" + (PROF.kids ? ":k" : ""); }
   function catSig(t, c) { var e = catEntry(t, c); return e ? (e.h ? "h" + e.h : "t" + (e.ts || 0)) + ":" + (e.n || 0) : ""; }
-  function readCat(t, c, cb) {
+  function readCat(t, c, cb, tries) {
     var m = MEM[ck(t, c)];
     if (m) return cb(m.items.map(function (x) { return x._o; }), null);
     dbGet("cat", ck(t, c)).then(function (rec) {
-      if (!rec || !rec.j) return cb(null);
+      if (!rec || !rec.j) {
+        var ce = catEntry(t, c);
+        if (ce && ce.n > 0 && (tries || 0) < 3) return setTimeout(function () { readCat(t, c, cb, (tries || 0) + 1); }, 400);
+        return cb(null);
+      }
       var arr, keys = null;
       try { arr = JSON.parse(rec.j); } catch (e) { return cb(null); }
       if (rec.x) { try { keys = JSON.parse(rec.x); } catch (e) { keys = null; } }
@@ -3919,6 +3938,7 @@
         var t = todo[i][0], c = todo[i][1]; i++;
         readCat(t, c, function (arr, keys) {
           if (arr) LOG.cats[ck(t, c)] = { s: catSig(t, c), d: D.stamp, r: scanOne(t, c, arr, keys, D) };
+          else COLL_ST.fail = (COLL_ST.fail || 0) + 1;
           COLL_ST.done = i;
           if (Date.now() - lastSave > 10000) { lastSave = Date.now(); dbPut("kv", collLogKey(), LOG); if (onStep) onStep(); }   // salva o andamento
           setTimeout(function () { idleWait(next); }, 0);
@@ -3960,14 +3980,15 @@
     });
     var top = sag.filter(function (r) { return r.si < SAGA_TOP; }), rest = sag.filter(function (r) { return r.si >= SAGA_TOP; });
     rest.sort(function (a, b) { return (b.l.length - a.l.length) || (a.si - b.si); });
-    COLL = { ts: Date.now(), basis: collBasis(), rows: rows.concat(top, rest) };
+    var nc = 0; for (k in LOG.cats) if (LOG.cats.hasOwnProperty(k) && LOG.cats[k].d === D.stamp) nc++;
+    COLL = { ts: Date.now(), basis: collBasis(), rows: rows.concat(top, rest), info: { sg: sag.length, tm: COLL_ST.tm || 0, of: SAGAS.length, cats: nc, fail: COLL_ST.fail || 0 } };
     dbPut("kv", collKey(), COLL);
     pagesDirty = true; scheduleRebuild();
   }
   function computeColl(force) {
     if (collRunning || !CAT || !CAT.ts) return Promise.resolve();
     if (!force && COLL.basis === collBasis() && Date.now() - COLL.ts < 3 * 86400000) return Promise.resolve();
-    collRunning = true; COLL_ST.phase = "idx"; COLL_ST.at = Date.now(); COLL_ST.todo = COLL_ST.done = 0; COLL_ST.stot = COLL_ST.sdone = 0;
+    collRunning = true; COLL_ST.phase = "idx"; COLL_ST.at = Date.now(); COLL_ST.todo = COLL_ST.done = 0; COLL_ST.stot = COLL_ST.sdone = 0; COLL_ST.fail = 0;
     var LOG, D;
     return dbGet("kv", collLogKey()).then(function (l) {
       LOG = l && l.v === COLL_LOG_V && l.cats ? l : { v: COLL_LOG_V, ts: 0, cats: {} };
