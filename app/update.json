@@ -1,11 +1,11 @@
 {
-  "updated": "2026-12-05T22:35:01Z",
+  "updated": "2026-12-05T22:38:17Z",
   "apk": {
-    "versionCode": 18,
-    "versionName": "1.0.18",
-    "url": "https://github.com/deliafilipe/Trailers-Maik.flix/releases/download/apk-18/MaikFlix.apk",
-    "sha256": "054f3a9c22155b2f81c33b6b8fa47f9448760c3da088b2bde91fe39d76e3f1e9",
-    "notes": "Celular: player com a cara da Netflix"
+    "versionCode": 19,
+    "versionName": "1.0.19",
+    "url": "https://github.com/deliafilipe/Trailers-Maik.flix/releases/download/apk-19/MaikFlix.apk",
+    "sha256": "68c5d55c68ef2ca5cf9ba7c74953304750a506ac6e7f21dbe69ece3166213a1f",
+    "notes": "Celular: tira a opção Abrir no VLC"
   },
   "tv": {
     "version": "1.21.2",
