@@ -8,17 +8,17 @@
     "notes": "Celular: Assistir na TV (escolhe a TV e o celular vira controle)"
   },
   "tv": {
-    "version": "1.21.2",
-    "url": "https://github.com/deliafilipe/Trailers-Maik.flix/releases/download/tv-1.21.2/com.filipe.flixtv_1.21.2_all.ipk",
-    "sha256": "316f16879b152dc14ea0f0d6edb65579bcd56709e108ea0b43aacab514975dac",
-    "notes": "Coleções com sagas mesmo com pouco espaço na TV"
+    "version": "1.22.0",
+    "url": "https://github.com/deliafilipe/Trailers-Maik.flix/releases/download/tv-1.22.0/com.filipe.flixtv_1.22.0_all.ipk",
+    "sha256": "4353681ca30675c3e5627dcdc09048ddba3a9e24a4363971950fbffaced5d17f",
+    "notes": "Assistir na TV: escolha no celular e controle pelo celular"
   },
   "samsung": {
-    "version": "1.21.2",
-    "url": "https://github.com/deliafilipe/Trailers-Maik.flix/releases/download/tv-1.21.2/MaikFlix_1.21.2_sem-assinatura.wgt",
-    "sha256": "c9822a70bfc71d61dce45f6a0f8b641998f80cb8416e8c6636ce27ed72a880a6",
-    "project": "https://github.com/deliafilipe/Trailers-Maik.flix/releases/download/tv-1.21.2/MaikFlix-Samsung_1.21.2_projeto.zip",
-    "projectSha256": "a9821705a26dd275d740ba2e4094241acc68cef036e410ab78215d3cb9e8acbb",
-    "notes": "Coleções com sagas mesmo com pouco espaço na TV"
+    "version": "1.22.0",
+    "url": "https://github.com/deliafilipe/Trailers-Maik.flix/releases/download/tv-1.22.0/MaikFlix_1.22.0_sem-assinatura.wgt",
+    "sha256": "ce89c4b6ebc314ca11e9b1db7fc2c9f35ef20acdbc7701bab8e04fe5d871c2b8",
+    "project": "https://github.com/deliafilipe/Trailers-Maik.flix/releases/download/tv-1.22.0/MaikFlix-Samsung_1.22.0_projeto.zip",
+    "projectSha256": "70ac7531b34ffea2963bf1a159660462a2ae9d8250831b34f41c2ed465aea24f",
+    "notes": "Assistir na TV: escolha no celular e controle pelo celular"
   }
 }
