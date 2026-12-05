@@ -4623,6 +4623,98 @@
   }
   document.addEventListener("visibilitychange", function () { if (document.hidden && AC && AC.on) syncPush(); });
 
+  /* ---------------------------------------------------------
+     CELULAR → TV ("Assistir na TV"): o celular escolhe o título,
+     a TV toca e o celular vira controle (pausa, ±10 s, barra, próximo ep.).
+     Funciona com a mesma conta Google nos dois aparelhos.
+     --------------------------------------------------------- */
+  var CAST = { c: null, id: store("castId") || "", ctl: 0, last: "" };
+  if (!CAST.id) { CAST.id = "tv" + Math.random().toString(36).slice(2, 10); store("castId", CAST.id); }
+  function castKind() { return window.tizen ? "samsung" : "lg"; }
+  function castState() {
+    var o = { t: "st", tv: CAST.id, name: window.tizen ? "TV Samsung" : "TV LG", kind: castKind(), mode: screen === "player" ? P.mode : "" };
+    if (o.mode && P.it) {
+      o.title = P.it.name; o.img = P.it.logo || ""; o.paused = !!video.paused;
+      if (o.mode === "vod") {
+        o.sub = P.ep ? "T" + P.ep.season + ":E" + P.ep.episode + " · " + epTitle(P.it, P.ep) : String(P.it.year || "");
+        o.pos = Math.round(P.seekT != null ? P.seekT : video.currentTime || 0);
+        o.dur = video.duration && isFinite(video.duration) ? Math.round(video.duration) : 0;
+        o.next = !!(P.ep && nextEpOf()); o.key = P.it.key; o.ep = P.ep ? [P.ep.season, P.ep.episode] : null;
+      } else o.sub = "Ao vivo";
+    }
+    return o;
+  }
+  function castSend(force) {
+    if (!CAST.c || !CAST.c.up()) return;
+    var o = castState(), s = JSON.stringify(o);
+    if (!force && s === CAST.last) return;
+    CAST.last = s; CAST.c.send(o);
+  }
+  function castWake() {
+    lastKey = Date.now();
+    if (SV.on) stopSaver();
+    if (RT.open) closeRetro();
+    if (DLG.open) { DLG.open = false; $("dialog").className = ""; }
+  }
+  function castPlay(m) {
+    var it = unsnap(m.s);
+    if (!it || (it.type !== "movie" && it.type !== "series")) return;
+    if (screen === "profiles" || screen === "loading") { toast("Escolha o perfil na TV e envie de novo"); return; }
+    var from = screen === "player" ? P.from : screen;
+    castWake();
+    if (it.type === "movie") {
+      var p = getProg(it.url), f = p && p.d ? p.t / p.d : 0;
+      playVod(it, it.url, it.name, m.start != null ? m.start : (f > 0.02 && f < 0.92 ? p.t : 0), null, from);
+      toast("Enviado pelo celular");
+      return;
+    }
+    toast("Carregando episódio…");
+    loadEpisodes(it).then(function (eps) {
+      var ep = null, e = m.ep || [];
+      for (var i = 0; i < eps.length && !ep; i++) if (e[2] != null && eps[i].url.indexOf("/" + e[2] + ".") > 0) ep = eps[i];
+      for (var j = 0; j < eps.length && !ep; j++) if (eps[j].season === e[0] && eps[j].episode === e[1]) ep = eps[j];
+      if (!ep) { toast("Esse episódio não foi encontrado nesta TV"); return; }
+      var p = getProg(ep.url), f = p && p.d ? p.t / p.d : 0;
+      playEpisode(it, ep, m.start != null ? m.start : (f > 0.02 && f < 0.92 ? p.t : 0), from);
+      toast("Enviado pelo celular");
+    }, function () { toast("Não consegui carregar os episódios"); });
+  }
+  function castCtl(m) {
+    if (screen !== "player") return;
+    var a = m.a;
+    castWake();
+    if (a === "toggle") togglePause();
+    else if (a === "pause") { if (!video.paused) togglePause(); }
+    else if (a === "play") { if (video.paused) togglePause(); }
+    else if (a === "rel") seekBy(+m.v || 0);
+    else if (a === "seek" && P.mode === "vod") { P.seekT = null; try { video.currentTime = Math.max(0, +m.v || 0); } catch (e) {} showOsd(); }
+    else if (a === "next" && P.mode === "vod") { if (P.nuShown) playNextEp(); else stepEpisode(1); }
+    else if (a === "stop") stopPlayer();
+  }
+  function castMsg(m) {
+    if (!m || !m.t) return;
+    if (m.t === "who") { CAST.ctl = Date.now(); castSend(true); return; }
+    if (m.to !== CAST.id) return;
+    CAST.ctl = Date.now();
+    if (m.t === "play") castPlay(m);
+    else if (m.t === "ctl") castCtl(m);
+    setTimeout(function () { castSend(true); }, 400);
+  }
+  function castTick() {
+    if (!window.MFCast || !acReady()) return;
+    if (AC.on && !CAST.c) {
+      CAST.c = window.MFCast({ url: SBC.url, key: SBC.anonKey, onMsg: castMsg,
+        token: function () { return AC.on ? acToken().then(function () { return AC.at; }) : Promise.reject(new Error("sem conta")); },
+        onUp: function (v) { if (v) castSend(true); } });
+    } else if (!AC.on && CAST.c) { CAST.c.close(); CAST.c = null; }
+    else if (CAST.c) CAST.c.kick();
+  }
+  setTimeout(castTick, 5000);
+  setInterval(castTick, 15000);
+  // enquanto algum celular estiver controlando, manda o andamento a cada segundo
+  setInterval(function () { if (CAST.c && Date.now() - CAST.ctl < 30 * 60000) castSend(false); }, 1000);
+  ["play", "pause", "ended", "loadedmetadata"].forEach(function (ev) { video.addEventListener(ev, function () { if (CAST.c) castSend(true); }); });
+
   /* ---- atualização: avisa quando sai versão nova (a TV não permite instalar sozinha) ---- */
   var UPD_URL = CFG.updateUrl || "https://deliafilipe.github.io/Trailers-Maik.flix/app/update.json";
   var UPD_PAGE = CFG.updatePage || "https://deliafilipe.github.io/Trailers-Maik.flix/atualizar.html";
