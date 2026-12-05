@@ -1,11 +1,11 @@
 {
-  "updated": "2026-12-05T22:45:50Z",
+  "updated": "2026-12-05T23:02:14Z",
   "apk": {
-    "versionCode": 20,
-    "versionName": "1.0.20",
-    "url": "https://github.com/deliafilipe/Trailers-Maik.flix/releases/download/apk-20/MaikFlix.apk",
-    "sha256": "83941b58c2ce05f02a0c9b0e5ac2a8e894effdab9bc4d510206e3520865819d2",
-    "notes": "Celular: Assistir na TV (escolhe a TV e o celular vira controle)"
+    "versionCode": 21,
+    "versionName": "1.0.21",
+    "url": "https://github.com/deliafilipe/Trailers-Maik.flix/releases/download/apk-21/MaikFlix.apk",
+    "sha256": "7bc82f5074819daee97ae718f60f346b0ce25de916004f451bc9fa8224eadefe",
+    "notes": "Celular: TV sem o app pelo Wi-Fi (DLNA)"
   },
   "tv": {
     "version": "1.22.0",
