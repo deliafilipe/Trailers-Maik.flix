@@ -1,0 +1,14 @@
+# Opcional: publicar pela linha de comando (npx wrangler deploy dentro desta pasta).
+# Pelo painel do Cloudflare não precisa deste arquivo (veja README.md).
+name = "maikflix-ponte"
+main = "worker.js"
+# data nova: o fetch() respeita portas como :8080 do servidor IPTV
+compatibility_date = "2025-06-01"
+workers_dev = true
+
+[vars]
+ALLOWED_ORIGINS = "https://deliafilipe.github.io"
+# ALLOWED_EMAILS = "seu.email@gmail.com"
+# ALLOWED_HOSTS = "servidor.do.iptv.com"
+
+# O segredo NÃO fica aqui: npx wrangler secret put TICKET_SECRET
