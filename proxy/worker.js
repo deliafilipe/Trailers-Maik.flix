@@ -27,6 +27,13 @@
      ALLOWED_ORIGINS (opcional) padrão: https://deliafilipe.github.io
      SUPABASE_URL / SUPABASE_KEY (opcionais) padrão: o projeto do Maik.Flix
 
+   PONTE DE CASA (quando o provedor IPTV bloqueia datacenters):
+     o mesmo código roda no celular (proxy/casa.mjs, Termux), que se
+     registra aqui (/registrar, assinado com TICKET_SECRET) e passa a
+     receber os pedidos /p e /s. O celular confere tíquete e assinatura
+     de novo antes de buscar no IPTV pela internet de casa.
+     Precisa de um KV ligado ao Worker com o nome PONTE_KV.
+
    Também roda no Deno Deploy (as variáveis vêm de Deno.env).
    ========================================================= */
 
@@ -218,6 +225,43 @@ async function relay(req, env, target) {
 
 /* ---------- 3) listas HLS: cada endereço vira um link assinado da ponte ---------- */
 let SELF = "";
+const TUNNEL_RE = /^https:\/\/[a-z0-9-]+\.trycloudflare\.com$/;
+
+/* ---------- 4) ponte de casa ---------- */
+let HOME = { url: "", at: 0 };
+async function homeOrigin(env) {
+  if (!env || !env.PONTE_KV) return "";
+  if (Date.now() - HOME.at < 30000) return HOME.url;     // evita ler o KV a cada pedaço de vídeo
+  try { HOME.url = (await env.PONTE_KV.get("casa")) || ""; } catch (e) { HOME.url = ""; }
+  HOME.at = Date.now();
+  return HOME.url;
+}
+async function registerHome(req, env) {
+  if (req.method !== "POST") throw new HttpError(405, "Use POST.");
+  if (!env || !env.PONTE_KV) throw new HttpError(500, "Falta ligar um KV com o nome PONTE_KV ao Worker.");
+  let b = null;
+  try { b = await req.json(); } catch (e) {}
+  if (!b || typeof b.url !== "string" || !/^\d+$/.test(String(b.ts)) || typeof b.sig !== "string") throw new HttpError(400, "Pedido inválido.");
+  if (Math.abs(Date.now() / 1000 - +b.ts) > 300) throw new HttpError(401, "Relógio do celular errado ou pedido antigo.");
+  if (b.url !== "" && !TUNNEL_RE.test(b.url)) throw new HttpError(400, "Endereço de túnel inválido.");
+  if (!(await verify(env, "r|" + b.url + "|" + b.ts, b.sig))) throw new HttpError(401, "Assinatura inválida (TICKET_SECRET diferente?).");
+  if (b.url) await env.PONTE_KV.put("casa", b.url, { expirationTtl: 3600 });
+  else await env.PONTE_KV.delete("casa");
+  HOME = { url: b.url, at: Date.now() };
+  return json(env, req, 200, { ok: true });
+}
+async function toHome(req, home, url) {
+  const h = new Headers();
+  ["Range", "User-Agent", "Accept", "Origin"].forEach((k) => { const v = req.headers.get(k); if (v) h.set(k, v); });
+  let r;
+  try {
+    r = await fetch(home + url.pathname + url.search, { method: req.method, headers: h, redirect: "manual" });
+  } catch (e) {
+    throw new HttpError(502, "A ponte de casa (celular) está desligada ou sem internet.");
+  }
+  if (r.status === 530 || r.status === 1033) throw new HttpError(502, "A ponte de casa (celular) está desligada ou sem internet.");
+  return new Response(r.body, { status: r.status, headers: r.headers });
+}
 async function signedUrl(env, abs) {
   const e = Math.floor(Date.now() / 1000) + SIGNED_TTL;
   const s = await sign(env, "s|" + abs + "|" + e);
@@ -244,7 +288,7 @@ async function rewriteHls(env, text, base) {
 /* ---------- roteador ---------- */
 async function handle(req, env) {
   const url = new URL(req.url);
-  SELF = url.origin;
+  SELF = cfg(env, "SELF_URL").replace(/\/+$/, "") || url.origin;   // no celular: o endereço do Worker
 
   if (req.method === "OPTIONS") {
     const h = baseHeaders(env, req, {
@@ -257,14 +301,18 @@ async function handle(req, env) {
 
   if (url.pathname === "/" || url.pathname === "/saude") {
     await hkey(env); // confere se o segredo existe
-    return json(env, req, 200, { ok: true, app: "Maik.Flix ponte", emails: list(env, "ALLOWED_EMAILS").length > 0 });
+    return json(env, req, 200, { ok: true, app: "Maik.Flix ponte", emails: list(env, "ALLOWED_EMAILS").length > 0,
+      kv: !!(env && env.PONTE_KV), casa: !!(await homeOrigin(env)) });
   }
 
   if (url.pathname === "/ticket") return issueTicket(req, env);
+  if (url.pathname === "/registrar") return registerHome(req, env);
 
   let m = /^\/p\/([A-Za-z0-9_-]+)$/.exec(url.pathname);
   if (m) {
     if (!(await checkTicket(env, url.searchParams.get("t")))) throw new HttpError(401, "Tíquete inválido ou vencido.");
+    const home = await homeOrigin(env);
+    if (home) return toHome(req, home, url);
     return relay(req, env, parseTarget(unb64uStr(m[1]), env, true));
   }
 
@@ -273,6 +321,8 @@ async function handle(req, env) {
     const target = unb64uStr(m[1]), e = url.searchParams.get("e") || "";
     if (!/^\d+$/.test(e) || +e < Date.now() / 1000) throw new HttpError(401, "Link vencido.");
     if (!(await verify(env, "s|" + target + "|" + e, url.searchParams.get("s") || ""))) throw new HttpError(401, "Assinatura inválida.");
+    const home = await homeOrigin(env);
+    if (home) return toHome(req, home, url);
     return relay(req, env, parseTarget(target, env, false));
   }
 

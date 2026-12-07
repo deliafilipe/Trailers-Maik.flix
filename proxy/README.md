@@ -31,3 +31,24 @@ As TVs com o app instalado (.ipk / .wgt) **não usam** a ponte.
 - Alguns provedores de IPTV bloqueiam IPs de datacenter ou limitam conexões simultâneas.
 - O plano grátis do Cloudflare tem 100 mil pedidos por dia. Isso dá para algumas pessoas assistindo, mas
   vídeo pesado o dia todo pode esbarrar nas regras de uso do plano grátis.
+
+## Ponte de casa (quando o provedor IPTV bloqueia o Cloudflare)
+
+Se o app mostrar "O servidor IPTV recusou a ponte (HTTP 403)", o provedor bloqueia datacenters.
+Aí o celular de casa faz a busca no IPTV, e o Worker só repassa para ele.
+
+**Uma vez no Cloudflare:**
+1. **Storage & Databases → KV → Create** com o nome `maikflix`.
+2. No Worker `maikflix-ponte`: **Settings → Bindings → Add binding → KV namespace**, com Variable name `PONTE_KV` e o namespace `maikflix`.
+3. Cole de novo o `worker.js` atualizado e clique em **Deploy**.
+
+**No celular (Termux):**
+```
+curl -fsSL https://raw.githubusercontent.com/deliafilipe/Trailers-Maik.flix/main/proxy/termux.sh | bash
+```
+Na primeira vez ele pede o `TICKET_SECRET`. Depois disso, para ligar a ponte basta abrir o Termux e digitar `ponte`.
+Deixe o Termux aberto, desligue a economia de bateria para ele e mantenha o celular no Wi-Fi de casa.
+O endereço `https://maikflix-ponte...workers.dev` deve mostrar `"casa": true`.
+
+Segurança: o celular só escuta em `127.0.0.1`, confere de novo tíquete e assinatura de cada pedido, e o registro no Worker
+é assinado com o `TICKET_SECRET` (endereço só do tipo `*.trycloudflare.com`, vence em 1 h e é renovado a cada 10 min).

@@ -82,7 +82,10 @@
       x.timeout = 30000;
       x.onload = function () {
         if (x.status >= 200 && x.status < 300) { try { res(JSON.parse(x.responseText)); } catch (e) { rej(new Error("Resposta inválida do servidor")); } }
-        else rej(new Error("HTTP " + x.status));
+        else {                                              // a ponte segura explica o erro em {erro}
+          var pe = null; if (PXB && url.indexOf(PXB) === 0) { try { pe = JSON.parse(x.responseText).erro; } catch (e) {} }
+          rej(new Error(pe ? pe + " (HTTP " + x.status + ")" : PXB && url.indexOf(PXB) === 0 ? "O servidor IPTV recusou a ponte (HTTP " + x.status + ")" : "HTTP " + x.status));
+        }
       };
       x.onerror = function () { rej(new Error(netErrMsg(url))); };
       x.ontimeout = function () { rej(new Error("Tempo esgotado")); };
