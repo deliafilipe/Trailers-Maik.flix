@@ -1,0 +1,32 @@
+{
+  "headline": "Maik.Flix",
+  "menu": [
+    {
+      "icon": "movie",
+      "label": "Maik.Flix",
+      "data": {
+        "type": "pages",
+        "headline": "Maik.Flix",
+        "pages": [
+          {
+            "items": [
+              {
+                "type": "button",
+                "layout": "2,1,8,3",
+                "icon": "play-arrow",
+                "headline": "Abrir o Maik.Flix",
+                "text": "Filmes, séries e canais da sua lista IPTV.",
+                "action": "link:https://deliafilipe.github.io/Trailers-Maik.flix/msx/app/index.html"
+              },
+              {
+                "type": "space",
+                "layout": "0,4,12,1",
+                "text": "Se nada acontecer ao abrir: Configurações → Validate Links → desligado."
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

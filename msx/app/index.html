@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<base href="../../tv/src/">
+<script>window.MF_WEB = "msx";</script>
+<meta charset="utf-8">
+<title>Maik.Flix</title>
+<link rel="preconnect" href="https://image.tmdb.org">
+<link rel="preconnect" href="https://api.themoviedb.org">
+<link rel="preconnect" href="https://deliafilipe.github.io">
+<link rel="preconnect" href="https://www.youtube.com">
+<link rel="dns-prefetch" href="https://i.ytimg.com">
+<link rel="preconnect" href="https://supabase.co">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="../tizen/tizen.css">
+</head>
+<body>
+  <!-- ============ LOADING ============ -->
+  <div id="loading" class="screen active">
+    <div class="loadBox">
+      <img class="logoImg" src="img/logo.png" alt="Maik.Flix">
+      <div class="loadBar"><div id="loadFill"></div></div>
+      <div id="loadingMsg">Carregando...</div>
+    </div>
+  </div>
+
+  <!-- ============ HOME ============ -->
+  <div id="home" class="screen st-top">
+    <!-- Painel de informação do item focado (modo navegação nas fileiras) -->
+    <div id="info">
+      <div class="bgPair" id="infoBg"><div class="bgL"></div><div class="bgL"></div></div>
+      <div class="infoShade"></div>
+      <div id="infoLogo"></div>
+      <div id="infoText">
+        <div class="kicker" id="infoKicker"></div>
+        <div id="infoTitle"></div>
+        <div class="meta" id="infoMeta"></div>
+        <div id="infoOverview"></div>
+      </div>
+    </div>
+
+    <!-- Barra superior -->
+    <div id="topnav">
+      <div class="logo nav"><img class="pawImg" src="img/paw.png" alt=""><b class="lgTx">Maik<span>.Flix</span></b></div>
+      <div id="navItems"></div>
+    </div>
+    <div id="syncStatus"></div>
+    <div id="clock"></div>
+
+    <!-- Destaque (hero) -->
+    <div id="hero">
+      <div class="bgPair" id="heroBg"><div class="bgL"></div><div class="bgL"></div></div>
+      <div class="heroShade"></div>
+      <div id="heroInfo">
+        <div class="kicker" id="heroKicker"></div>
+        <div id="heroTitle"></div>
+        <div class="meta" id="heroMeta"></div>
+        <div id="heroOverview"></div>
+        <div id="heroBtns"></div>
+      </div>
+      <div id="heroBadge"></div>
+      <div id="heroDots"></div>
+    </div>
+
+    <!-- Saudação -->
+
+    <!-- Fileiras -->
+    <div id="rows"></div>
+    <div id="emptyMsg"></div>
+
+    <!-- Busca -->
+    <div id="search">
+      <div id="searchLeft">
+        <div id="searchBox"><span class="ico-search"></span><span id="searchText"></span><span class="caret"></span></div>
+        <div id="kbd"></div>
+      </div>
+      <div id="searchRight">
+        <div id="searchTitle"></div>
+        <div id="searchVp"><div id="searchGrid"></div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ PERFIS ============ -->
+  <div id="profiles" class="screen">
+    <img class="pfLogo" src="img/logo.png" alt="Maik.Flix">
+    <div id="pfTitle">Quem está assistindo?</div>
+    <div id="pfList"></div>
+    <div id="pfAcct"></div>
+    <div id="pfHint"></div>
+    <div id="pfEdit">
+      <div id="pfEdTitle"></div>
+      <div id="pfAvatarPrev"></div>
+      <div id="pfName"></div>
+      <div id="pfKbd"></div>
+      <div id="pfOpts"></div>
+    </div>
+  </div>
+
+  <!-- ============ DETALHES ============ -->
+  <div id="detail" class="screen">
+    <div class="bgPair" id="dBg"><div class="bgL"></div><div class="bgL"></div></div>
+    <div class="dShade"></div>
+    <div id="dInfo">
+      <div class="kicker" id="dKicker"></div>
+      <div id="dTitle"></div>
+      <div class="meta" id="dMeta"></div>
+      <div id="dOverview"></div>
+      <div id="dExtra"></div>
+      <div id="dBtns"></div>
+    </div>
+    <div id="dLower">
+      <div id="dRowTitle"></div>
+      <div id="dSeasons"></div>
+      <div id="dTrackVp"><div id="dTrack"></div></div>
+      <div id="dInfoTab"></div>
+    </div>
+  </div>
+
+  <!-- ============ PLAYER ============ -->
+  <div id="player" class="screen">
+    <video id="video" preload="auto"></video>
+    <div id="osd">
+      <div id="osdTop">
+        <div id="osdTL"><div id="osdBtns"></div><div id="osdBtnLbl"></div></div>
+        <div id="osdTR">
+          <div id="osdBadge"></div>
+          <div id="osdTitle"></div>
+          <div id="osdSub"></div>
+        </div>
+      </div>
+      <div id="osdBottom">
+        <div id="osdEpg"></div>
+        <div id="osdBarRow">
+          <div id="osdPP" data-opp="0"></div>
+          <div id="osdCur"></div>
+          <div id="osdBar"><div id="osdBuf"></div><div id="osdFill"><div id="osdKnob"></div></div></div>
+          <div id="osdRemain"></div>
+        </div>
+        <div id="osdChipRow"><div id="osdChips"></div><div id="osdEnd"></div></div>
+        <div id="osdHelp"></div>
+      </div>
+    </div>
+    <div id="osdCenter"></div>
+    <div id="seekBubble"></div>
+    <div id="chanOsd"></div>
+    <div id="chanList"><div class="clHead" id="clHead"></div><div id="clVp"><div id="clItems"></div></div></div>
+    <div id="subs"></div>
+    <div id="subPanel"><div class="spHead" id="spHead"></div><div id="spItems"></div></div>
+    <div id="skipBtn"></div>
+    <div id="nextUp"><div id="nuThumb"></div><div class="nuInfo"><div class="nuLbl">Próximo episódio</div><div id="nuTitle"></div><div id="nuBtns"></div></div></div>
+    <div id="postPlay"><div class="ppHead"><div class="kicker" id="ppKick"></div><div id="ppTitle"></div><div id="ppBtn"></div></div><div id="ppVp"><div id="ppRow"></div></div></div>
+    <div id="playerMsg"></div>
+  </div>
+
+  <!-- ============ DIÁLOGO / AVISO ============ -->
+  <div id="dialog"><div class="dlgBox"><div id="dlgText"></div><div id="dlgBtns"></div></div></div>
+  <div id="retro"><div id="rtBg"></div><div id="rtBox"></div><div id="rtDots"></div><div id="rtHint"></div></div>
+  <div id="toast"></div>
+  <div id="saver"><div class="bgPair" id="svBg"><div class="bgL"></div><div class="bgL"></div></div><div class="svShade"></div>
+    <img class="svLogo" src="img/logo.png" alt=""><div id="svClock"></div><div id="svTitle"></div></div>
+
+  <script src="../tizen/tizen.js"></script>
+  <script src="config.js"></script>
+  <script src="sync.js"></script>
+  <script src="qr.js"></script>
+  <script src="mfcrypto.js"></script>
+  <script src="mfcast.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
