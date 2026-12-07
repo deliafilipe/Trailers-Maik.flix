@@ -84,10 +84,60 @@
         if (x.status >= 200 && x.status < 300) { try { res(JSON.parse(x.responseText)); } catch (e) { rej(new Error("Resposta inválida do servidor")); } }
         else rej(new Error("HTTP " + x.status));
       };
-      x.onerror = function () { rej(new Error("Falha de rede")); };
+      x.onerror = function () { rej(new Error(netErrMsg(url))); };
       x.ontimeout = function () { rej(new Error("Tempo esgotado")); };
       x.send();
     });
+  }
+  // no site (https) o navegador bloqueia servidor http sem dizer o motivo: explica
+  function netErrMsg(url) {
+    if (WEB && location.protocol === "https:" && /^http:\/\//i.test(String(url)) && !PXB)
+      return "O navegador bloqueou o servidor IPTV (http). Configure a ponte segura (proxy no config.js)";
+    return "Falha de rede";
+  }
+
+  /* ---------------------------------------------------------
+     PONTE SEGURA — só na versão site (GitHub Pages / Media Station X)
+     O site roda em https e o IPTV costuma estar em http e sem CORS:
+     o navegador bloqueia. Aqui tudo do IPTV passa pela ponte (pasta
+     proxy/ do repositório, um Cloudflare Worker), que só atende quem
+     entrou com a conta Google do Maik.Flix e recebeu um tíquete
+     assinado (vale 24 h, fica só na memória). Nas TVs com o app
+     instalado (file:// ou app://) nada muda: a conexão continua direta.
+     --------------------------------------------------------- */
+  var WEB = /^https?:$/.test(location.protocol);
+  var PXB = WEB && CFG.proxy ? String(CFG.proxy).replace(/\/+$/, "") : "";
+  var PXT = { t: "", exp: 0, p: null };
+  function b64url(s) {
+    return btoa(unescape(encodeURIComponent(s))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  }
+  function pxFresh() { return !PXB || (PXT.t && Date.now() < PXT.exp - 30 * 60000); }
+  function px(u) {
+    if (!PXB || !u || !/^https?:\/\//i.test(u)) return u;
+    return PXB + "/p/" + b64url(u) + "?t=" + encodeURIComponent(PXT.t);
+  }
+  function pxErr(msg) { var e = new Error(msg); e.px = true; return e; }
+  function pxReady() {
+    if (pxFresh()) return Promise.resolve();
+    if (PXT.p) return PXT.p;
+    if (!AC || !AC.on) return Promise.reject(pxErr("Entre com sua conta Google para assistir pelo navegador"));
+    PXT.p = acToken().then(function () {
+      return new Promise(function (res, rej) {
+        var x = new XMLHttpRequest();
+        x.open("POST", PXB + "/ticket", true);
+        x.timeout = 20000;
+        x.setRequestHeader("Authorization", "Bearer " + AC.at);
+        x.onload = function () {
+          var j = null; try { j = JSON.parse(x.responseText); } catch (e) {}
+          if (x.status === 200 && j && j.t) { PXT.t = j.t; PXT.exp = j.exp || Date.now() + 12 * 3600000; return res(); }
+          rej(pxErr((j && j.erro) || ("A ponte segura respondeu HTTP " + x.status)));
+        };
+        x.onerror = function () { rej(pxErr("Não consegui falar com a ponte segura")); };
+        x.ontimeout = function () { rej(pxErr("A ponte segura demorou demais")); };
+        x.send();
+      });
+    }).then(function () { PXT.p = null; }, function (e) { PXT.p = null; throw e.px ? e : pxErr(e.message || String(e)); });
+    return PXT.p;
   }
   function b64(s) {
     if (!s) return "";
@@ -233,9 +283,9 @@
   function xtApiUrl(p) {
     var u = xtBase() + "/player_api.php?username=" + encodeURIComponent(CFG.xtream.username) + "&password=" + encodeURIComponent(CFG.xtream.password);
     for (var k in p) if (p.hasOwnProperty(k)) u += "&" + k + "=" + encodeURIComponent(p[k]);
-    return u;
+    return px(u);
   }
-  function xtApi(p) { return http(xtApiUrl(p)); }
+  function xtApi(p) { return PXB ? pxReady().then(function () { return http(xtApiUrl(p)); }) : http(xtApiUrl(p)); }
   var XTP = null;
   function xtUrl(kind, id, ext) {
     if (!XTP) {
@@ -454,8 +504,15 @@
   function sendJob(job) {
     job.id = ++Sync.jobSeq;
     Sync.jobs[job.id] = job; Sync.inflight++;
+    if (!pxFresh()) {                                       // site: espera o tíquete da ponte segura
+      pxReady().then(function () { postJob(job); }, function (e) { onSyncMsg({ cmd: "done", job: job.id, err: e.message || String(e) }); });
+      return;
+    }
+    postJob(job);
+  }
+  function postJob(job) {
     var msg = { job: job.id, type: job.type, cat: job.cat };
-    if (job.m3u) { msg.cmd = "m3u"; msg.url = CFG.m3uUrl; }
+    if (job.m3u) { msg.cmd = "m3u"; msg.url = px(CFG.m3uUrl); }
     else if (job.full) { msg.cmd = "full"; msg.url = xtApiUrl({ action: streamAction(job.type) }); }
     else { msg.cmd = "cat"; msg.url = xtApiUrl({ action: streamAction(job.type), category_id: job.cat }); }
     var w = getWorker();
@@ -594,7 +651,8 @@
     Sync.running = false; Sync.force = false; Sync.partial = false;
     if (partial) { saveCatalog(); idleStatus(); return; }      // só buscou uma categoria pedida pela tela
     if (err && !CAT.ts) {
-      if (screen === "loading") loadMsg("Não consegui conectar ao IPTV:<br><b>" + esc(err.message || err) + "</b><br><span class=\"hint\">Confira o servidor/usuário/senha ou o link M3U no config.js · OK para tentar de novo</span>", 0);
+      if (screen === "loading") loadMsg("Não consegui conectar ao IPTV:<br><b>" + esc(err.message || err) + "</b><br><span class=\"hint\">" +
+        (PXB ? "Versão site: o IPTV passa pela ponte segura" : "Confira o servidor/usuário/senha ou o link M3U no config.js") + " · OK para tentar de novo</span>", 0);
       syncStatus("Sem conexão com o servidor");
       return;
     }
@@ -2608,7 +2666,12 @@
   function pmsg(h) { $("playerMsg").innerHTML = h; }
   function startVideo(url) {
     pmsg(""); setCenter("spin"); P.badDone = false; statStart();
-    video.src = url; video.load();
+    if (!pxFresh()) {                                       // site: renova o tíquete da ponte antes de tocar
+      pxReady().then(function () { if (P.url === url || (P.it && P.it.url === url)) startVideo(url); },
+        function (e) { setCenter(""); pmsg(esc(e.message || String(e))); });
+      return;
+    }
+    video.src = px(url); video.load();
     var pp = video.play(); if (pp && pp.catch) pp.catch(function () {});
   }
   function liveHelp() {
@@ -5027,6 +5090,11 @@
         return;
       }
       loadMsg("O app ainda não foi configurado.<br>Preencha <b>config.js</b> com o seu acesso de IPTV (Xtream ou link M3U) e instale de novo.", 0);
+      return;
+    }
+    if (PXB && acReady() && !AC.on) {                       // site: a ponte segura exige a conta Google
+      loadMsg("Entre com sua conta Google para assistir pelo navegador");
+      showAccount("setup");
       return;
     }
     loadMsg("Abrindo…");
