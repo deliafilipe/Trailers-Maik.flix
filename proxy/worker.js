@@ -305,6 +305,14 @@ async function handle(req, env) {
       kv: !!(env && env.PONTE_KV), casa: !!(await homeOrigin(env)) });
   }
 
+  // Media Station X: no Start Parameter da TV basta digitar maikflix-ponte.filipe-delia1.workers.dev
+  // (sem barra nem maiúscula); o MSX busca /msx/start.json aqui e é levado ao menu no GitHub Pages
+  if (url.pathname === "/msx/start.json" || url.pathname === "/start.json") {
+    return new Response(JSON.stringify({
+      name: "Maik.Flix", version: "1.0.0",
+      parameter: "menu:https://deliafilipe.github.io/Trailers-Maik.flix/msx/menu.json",
+    }), { headers: { "Content-Type": "application/json; charset=utf-8", "Access-Control-Allow-Origin": "*", "Cache-Control": "max-age=300" } });
+  }
   if (url.pathname === "/ticket") return issueTicket(req, env);
   if (url.pathname === "/registrar") return registerHome(req, env);
 
