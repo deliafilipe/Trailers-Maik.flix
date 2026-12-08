@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-05T23:26:48Z",
+  "updated": "2026-12-08T17:14:19Z",
   "apk": {
     "versionCode": 22,
     "versionName": "1.0.22",
@@ -8,17 +8,17 @@
     "notes": "Celular: TV que recusa o endereço do IPTV recebe o vídeo pelo celular"
   },
   "tv": {
-    "version": "1.22.0",
-    "url": "https://github.com/deliafilipe/Trailers-Maik.flix/releases/download/tv-1.22.0/com.filipe.flixtv_1.22.0_all.ipk",
-    "sha256": "4353681ca30675c3e5627dcdc09048ddba3a9e24a4363971950fbffaced5d17f",
-    "notes": "Assistir na TV: escolha no celular e controle pelo celular"
+    "version": "1.22.1",
+    "url": "https://github.com/deliafilipe/Trailers-Maik.flix/releases/download/tv-1.22.1/com.filipe.flixtv_1.22.1_all.ipk",
+    "sha256": "e6b18fb36ea413ca87b86aaf71f946dedbf2eb104b46806298ee0f26ee202413",
+    "notes": "Splash novo e ajustes internos"
   },
   "samsung": {
-    "version": "1.22.0",
-    "url": "https://github.com/deliafilipe/Trailers-Maik.flix/releases/download/tv-1.22.0/MaikFlix_1.22.0_sem-assinatura.wgt",
-    "sha256": "ce89c4b6ebc314ca11e9b1db7fc2c9f35ef20acdbc7701bab8e04fe5d871c2b8",
-    "project": "https://github.com/deliafilipe/Trailers-Maik.flix/releases/download/tv-1.22.0/MaikFlix-Samsung_1.22.0_projeto.zip",
-    "projectSha256": "70ac7531b34ffea2963bf1a159660462a2ae9d8250831b34f41c2ed465aea24f",
-    "notes": "Assistir na TV: escolha no celular e controle pelo celular"
+    "version": "1.22.1",
+    "url": "https://github.com/deliafilipe/Trailers-Maik.flix/releases/download/tv-1.22.1/MaikFlix_1.22.1_sem-assinatura.wgt",
+    "sha256": "05fd8fd6a06de0538833a7fb3fa9dfbda13e4513bdb9b93d97e5a749af876ec2",
+    "project": "https://github.com/deliafilipe/Trailers-Maik.flix/releases/download/tv-1.22.1/MaikFlix-Samsung_1.22.1_projeto.zip",
+    "projectSha256": "540e1281da51df48d844ee5b999d0da4dc578a5fc7c21210dc4e5cbb929f93c7",
+    "notes": "Splash novo e ajustes internos"
   }
 }
