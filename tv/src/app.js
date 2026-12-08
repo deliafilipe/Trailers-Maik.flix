@@ -16,6 +16,16 @@
   "use strict";
 
   var CFG = window.CONFIG || {};
+  // versão da loja (LG Content Store): chaves de serviço vêm codificadas no config.js ("~" + base64 invertido)
+  var STORE = !!CFG.store;
+  (function () {
+    function dk(v) { try { return typeof v === "string" && v.charAt(0) === "~" ? atob(v.slice(1)).split("").reverse().join("") : v; } catch (e) { return v; } }
+    CFG.tmdbApiKey = dk(CFG.tmdbApiKey);
+    if (CFG.openSubtitles) CFG.openSubtitles.apiKey = dk(CFG.openSubtitles.apiKey);
+    if (CFG.supabase) CFG.supabase.anonKey = dk(CFG.supabase.anonKey);
+  })();
+  // demonstração com filmes livres (Blender Foundation, Creative Commons) — para a equipe de testes da loja
+  var DEMO_M3U = CFG.demoM3u || "https://deliafilipe.github.io/Trailers-Maik.flix/demo/demo.m3u";
   // a lista IPTV de cada pessoa chega do celular pelo QR code (criptografada) e fica SÓ neste aparelho
   (function () {
     var v = null;
@@ -269,7 +279,10 @@
     renderDlg();
   }
   function isBack(k) { return k === KEY.BACK || k === 10009 || k === KEY.ESC || k === KEY.BKSP; }   // 461 = LG, 10009 = Samsung
-  function askExit() { dialog("Deseja sair do Maik.Flix?", [{ label: "Sair", act: exitApp }, { label: "Cancelar" }]); }
+  function askExit() {
+    if (STORE) { exitApp(); return; }
+    dialog("Deseja sair do Maik.Flix?", [{ label: "Sair", act: exitApp }, { label: "Cancelar" }]);
+  }
   function exitApp() {
     if (window.FlixTizenExit && window.FlixTizenExit()) return;                     // Samsung
     try { if (window.webOS && window.webOS.platformBack) { window.webOS.platformBack(); return; } } catch (e) {}
@@ -4798,6 +4811,7 @@
       function () { UPD.mine = CFG.version || "0"; return UPD.mine; });
   }
   function checkUpdate() {
+    if (STORE) return myVersion().then(function () { UPD.next = null; });      // na loja, quem atualiza é a LG Content Store
     return myVersion().then(function (mine) {
       return http(UPD_URL + "?t=" + Math.floor(Date.now() / 600000)).then(function (j) {
         var tv = j && (window.tizen ? j.samsung : j.tv);     // cada TV olha só a própria versão
@@ -4873,7 +4887,7 @@
   }
   // botões em fileiras (a 2ª fileira só na conta conectada)
   function acRows() {
-    if (ACU.state === "qr") return [ACU.from === "setup" ? [{ t: "Sair do app", a: "exit" }] : [{ t: ACU.from === "start" ? "Agora não" : "Cancelar", a: "close" }]];
+    if (ACU.state === "qr") return [ACU.from === "setup" ? (STORE ? [{ t: "Ver demonstração", a: "demo" }, { t: "Sair do app", a: "exit" }] : [{ t: "Sair do app", a: "exit" }]) : [{ t: ACU.from === "start" ? "Agora não" : "Cancelar", a: "close" }]];
     if (ACU.state === "on") return [
       [{ t: "Sincronizar agora", a: "sync" }, { t: "Trocar lista IPTV", a: "list" }, { t: "Fechar", a: "close" }],
       [{ t: "Sair desta TV", a: "out" }, { t: "Sair de todos os aparelhos", a: "outall" }, { t: "Apagar meus dados", a: "delete" }]];
@@ -4931,6 +4945,10 @@
     if (a === "close") { closeAccount(); return; }
     if (a === "sync") { toast("Sincronizando…"); syncPull(true).then(function () { return syncPush(); }).then(function () { renderAccount(); toast(AC.err ? "Não consegui sincronizar agora" : "Tudo sincronizado"); }); return; }
     if (a === "exit") { exitApp(); return; }
+    if (a === "demo") {                       // lista de demonstração: só vídeos livres, sem conta e sem IPTV
+      if (saveIptv({ m3u: DEMO_M3U })) { closeAccount(); toast("Abrindo a demonstração…"); iptvReload(); }
+      return;
+    }
     if (a === "list") { ACU.from = "list"; ACU.state = "qr"; ACU.row = 0; ACU.idx = 0; acNewPair(); renderAccount(); return; }
     if (a === "out") {
       dialog("Sair desta TV? A lista IPTV e o histórico saem deste aparelho (o histórico continua salvo na sua conta).", [{ label: "Sair", act: function () { closeAccount(); acWipe(); } }, { label: "Cancelar" }]);

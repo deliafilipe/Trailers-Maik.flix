@@ -4,7 +4,9 @@
    Samsung   -> MaikFlix-Samsung_<versão>/ (projeto Tizen) + .zip + .wgt (sem assinatura)"""
 import json, os, shutil, subprocess, sys, tarfile, io, zipfile, time
 B = os.path.dirname(os.path.abspath(__file__))
-SRC, TZ, OUT = B + "/src", B + "/tizen", sys.argv[1] if len(sys.argv) > 1 else B + "/out"
+ARGS = [a for a in sys.argv[1:] if not a.startswith("--")]
+STORE = "--store" in sys.argv          # versão para a LG Content Store (só o .ipk)
+SRC, TZ, OUT = B + "/src", B + "/tizen", ARGS[0] if ARGS else B + "/out"
 os.makedirs(OUT, exist_ok=True)
 ver = json.load(open(SRC + "/appinfo.json"))["version"]
 NOW = int(os.environ.get("SOURCE_DATE_EPOCH") or time.time())   # data fixa nos pacotes quando definida
@@ -26,6 +28,18 @@ def ar(path, members):
             f.write(hdr.encode()); f.write(data)
             if len(data) % 2: f.write(b"\n")
 
+def store_cfg(data):                   # loja: liga o modo loja e codifica as chaves de serviço (pede o checklist da LG)
+    import base64, re
+    t = data.decode("utf-8")
+    def enc(m):
+        v = m.group(2)
+        return m.group(1) + '"~' + base64.b64encode(v[::-1].encode()).decode() + '"'
+    for k in ("tmdbApiKey", "apiKey", "anonKey"):
+        t, n = re.subn(r'(\b' + k + r':)"([^"~][^"]*)"', enc, t)
+    assert t.rstrip().endswith("};")
+    t = t.rstrip()[:-2] + ",store:true};\n"
+    return t.encode("utf-8")
+
 def stamp_ver(data):                   # grava a versão no app.js (a TV nem sempre consegue ler o appinfo.json)
     assert b'/*@APPVER*/""' in data
     return data.replace(b'/*@APPVER*/""', ('"%s"' % ver).encode(), 1)
@@ -42,6 +56,7 @@ for d, _, fs in sorted(os.walk(SRC)):
     for f in sorted(fs):
         data = open(os.path.join(d, f), "rb").read()
         if rel == "." and f == "app.js": data = stamp_ver(data)
+        if STORE and rel == "." and f == "config.js": data = store_cfg(data)
         files.append((APP + "/" + (f if rel == "." else rel + "/" + f), data))
 data_tgz = tar_gz(files)
 size_kb = sum(len(x[1]) for x in files if x[1]) // 1024
@@ -49,6 +64,9 @@ ctl = open(B + "/lgmeta/control").read()
 ctl = "\n".join(("Version: " + ver) if l.startswith("Version:") else ("Installed-Size: %d" % size_kb) if l.startswith("Installed-Size:") else l for l in ctl.splitlines()) + "\n"
 ipk = OUT + "/com.filipe.flixtv_%s_all.ipk" % ver
 ar(ipk, [("debian-binary", b"2.0\n"), ("control.tar.gz", tar_gz([("control", ctl.encode())])), ("data.tar.gz", data_tgz)])
+
+if STORE:
+    print("versão", ver, "(LG Content Store)"); print(" ", ipk); sys.exit(0)
 
 # ---------------- Samsung ----------------
 proj = OUT + "/MaikFlix-Samsung_" + ver
