@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-08T17:14:19Z",
+  "updated": "2026-12-13T18:06:05Z",
   "apk": {
     "versionCode": 22,
     "versionName": "1.0.22",
@@ -8,17 +8,17 @@
     "notes": "Celular: TV que recusa o endereço do IPTV recebe o vídeo pelo celular"
   },
   "tv": {
-    "version": "1.22.1",
-    "url": "https://github.com/deliafilipe/Trailers-Maik.flix/releases/download/tv-1.22.1/com.filipe.flixtv_1.22.1_all.ipk",
-    "sha256": "e6b18fb36ea413ca87b86aaf71f946dedbf2eb104b46806298ee0f26ee202413",
-    "notes": "Splash novo e ajustes internos"
+    "version": "1.22.2",
+    "url": "https://github.com/deliafilipe/Trailers-Maik.flix/releases/download/tv-1.22.2/com.filipe.flixtv_1.22.2_all.ipk",
+    "sha256": "c0c7db86790bdac24336ac4d87dff7db0cbb6d6fb4444432e23001c0555e9842",
+    "notes": "Menu lateral: a página só troca quando você aperta OK"
   },
   "samsung": {
-    "version": "1.22.1",
-    "url": "https://github.com/deliafilipe/Trailers-Maik.flix/releases/download/tv-1.22.1/MaikFlix_1.22.1_sem-assinatura.wgt",
-    "sha256": "05fd8fd6a06de0538833a7fb3fa9dfbda13e4513bdb9b93d97e5a749af876ec2",
-    "project": "https://github.com/deliafilipe/Trailers-Maik.flix/releases/download/tv-1.22.1/MaikFlix-Samsung_1.22.1_projeto.zip",
-    "projectSha256": "540e1281da51df48d844ee5b999d0da4dc578a5fc7c21210dc4e5cbb929f93c7",
-    "notes": "Splash novo e ajustes internos"
+    "version": "1.22.2",
+    "url": "https://github.com/deliafilipe/Trailers-Maik.flix/releases/download/tv-1.22.2/MaikFlix_1.22.2_sem-assinatura.wgt",
+    "sha256": "dc1007864efd7a5da040c4468c9edb8b0cd69b3ac2aac19eaf7bdce440878a7c",
+    "project": "https://github.com/deliafilipe/Trailers-Maik.flix/releases/download/tv-1.22.2/MaikFlix-Samsung_1.22.2_projeto.zip",
+    "projectSha256": "13dc20fa3365121825976806493c13b9ce17e4dde7cc48b69871a59691f5c5db",
+    "notes": "Menu lateral: a página só troca quando você aperta OK"
   }
 }
