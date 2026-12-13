@@ -1652,12 +1652,10 @@
     if (k === KEY.UP || k === KEY.DOWN) {
       var n = H.navIdx + (k === KEY.DOWN ? 1 : -1);
       if (n < 0 || n >= PAGES.length) return;
-      H.navIdx = n; renderNav();
-      clearTimeout(H.navT);
-      if (PAGES[n].id === "profile") return;                 // perfil só abre com OK
-      H.navT = setTimeout(function () { if (H.navIdx !== H.pageIdx) setPage(H.navIdx); }, 300);
+      H.navIdx = n; renderNav();                             // só move o foco; a página troca no OK/clique
     } else if (k === KEY.RIGHT || k === KEY.OK) {
       clearTimeout(H.navT);
+      if (k === KEY.RIGHT) H.navIdx = H.pageIdx;             // ▶ volta ao conteúdo da página atual, sem trocar
       if (PAGES[H.navIdx].id === "profile") { if (k === KEY.OK) showProfiles("nav"); return; }
       if (H.navIdx !== H.pageIdx) setPage(H.navIdx);
       if (page().id === "search") { H.zone = "search"; S.zone = "kbd"; renderNav(); renderSearchFocus(); return; }
