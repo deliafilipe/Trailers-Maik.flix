@@ -2113,7 +2113,78 @@
       var res = hits.slice(0, 80).map(function (h) { return mk(h.e.t, h.e.c, h.e.o); }).filter(function (x) { return !BADN || !isBad(x); }).slice(0, 60);
       var seenK = {}; res.forEach(function (x) { seenK[x.key] = 1; });
       res = personalHits(toks).filter(function (x) { if (seenK[x.key]) return false; seenK[x.key] = 1; return true; }).concat(res).slice(0, 60);
-      showResults(res, res.length ? "Resultados para “" + esc(S.q) + "”" : "Nada encontrado para “" + esc(S.q) + "”");
+      showResults(res, res.length ? "Resultados para “" + esc(S.q) + "”" : (hasTmdb() && q.length >= 3 ? "Procurando “" + esc(S.q) + "”…" : "Nada encontrado para “" + esc(S.q) + "”"));
+      // nome de ator/diretor → filmes e séries dele que existem na sua lista
+      personSearch(q).then(function (p) {
+        if (S.q !== want || !p || !p.items.length) {
+          if (S.q === want && !res.length) showResults([], "Nada encontrado para “" + esc(S.q) + "”");
+          return;
+        }
+        var seen = {}, merged = [];
+        function add(x) { if (!seen[x.key]) { seen[x.key] = 1; merged.push(x); } }
+        if (S.zone === "res") { res.forEach(add); p.items.forEach(add); } else { p.items.forEach(add); res.forEach(add); }
+        showResults(merged.slice(0, 60), (p.dir ? "Dirigidos por " : "Com ") + esc(p.name) + ' <em class="stSub">' + p.items.length + (p.items.length === 1 ? " título" : " títulos") + " na sua lista</em>");
+      }, function () { if (S.q === want && !res.length) showResults([], "Nada encontrado para “" + esc(S.q) + "”"); });
+    });
+  }
+  // busca por pessoa (TMDB): acha o ator/diretor e cruza os trabalhos dele com o catálogo
+  var PCACHE = {};
+  function personSearch(q) {
+    if (!hasTmdb() || q.length < 3) return Promise.resolve(null);
+    var key = normKey(q);
+    var toks = key.split(" ");
+    var p = PCACHE[key] || (PCACHE[key] = dbGet("tm", "pers:" + key).then(function (c) {
+      if (c && Date.now() - c.ts < 7 * 86400000) return c.v;
+      return tmGet("/search/person", { query: q, include_adult: "false" }).then(function (r) {
+        var list = ((r && r.results) || []).filter(function (x) {
+          var w = normKey(x.name).split(" ");
+          // cada palavra digitada = palavra do nome (a última pode estar pela metade); 1 palavra só vale se for um nome inteiro com 5+ letras
+          for (var i = 0; i < toks.length; i++) {
+            var ok = false, last = i === toks.length - 1;
+            for (var j = 0; j < w.length; j++) if (w[j] === toks[i] || (last && toks.length > 1 && w[j].indexOf(toks[i]) === 0)) ok = true;
+            if (!ok) return false;
+          }
+          if (toks.length === 1 && w.length > 1 && toks[0].length < 5) return false;
+          return (x.known_for_department === "Acting" || x.known_for_department === "Directing") && (x.popularity || 0) >= 1;
+        });
+        var pr = list[0];
+        if (!pr) return null;
+        return tmGet("/person/" + pr.id + "/combined_credits", {}).then(function (cr) {
+          var dir = pr.known_for_department === "Directing", out = [];
+          function push(x, role) {
+            var g = x.genre_ids || [];
+            if (g.indexOf(10767) >= 0 || g.indexOf(10763) >= 0) return;          // talk show / jornal
+            if (role === "cast" && /^(self|himself|herself|narrator)\b|\(voice\)|\bself\b/i.test(x.character || "") && x.media_type === "tv") return;
+            out.push([normKey(x.title || x.name), normKey(x.original_title || x.original_name), parseInt(String(x.release_date || x.first_air_date || "").substring(0, 4), 10) || 0, x.media_type === "tv" ? "series" : "movie", x.popularity || 0]);
+          }
+          ((cr && cr.crew) || []).forEach(function (x) { if (x.job === "Director") push(x, "crew"); });
+          ((cr && cr.cast) || []).forEach(function (x) { push(x, "cast"); });
+          out.sort(function (a, b) { return b[4] - a[4]; });
+          return { name: pr.name, dir: dir, l: out.slice(0, 300) };
+        });
+      }).then(function (v) { dbPut("tm", "pers:" + key, { ts: Date.now(), v: v }); return v; });
+    }));
+    p.then(null, function () { delete PCACHE[key]; });
+    return p.then(function (v) {
+      if (!v || !v.l.length) return null;
+      return new Promise(function (res) {
+        buildMap(function () {
+          var items = [], seen = {};
+          v.l.forEach(function (r) {
+            var c = (SMAP[r[0]] || []).concat(r[1] && r[1] !== r[0] ? (SMAP[r[1]] || []) : []);
+            for (var i = 0; i < c.length; i++) {
+              var e = c[i];
+              if (e.t !== r[3] || !catOk(e.t, e.c)) continue;
+              if (r[3] === "movie" && r[2] && e.o.y && Math.abs(r[2] - e.o.y) > 1) continue;
+              var it = mk(e.t, e.c, e.o);
+              if (BADN && isBad(it)) continue;
+              if (!seen[it.key]) { seen[it.key] = 1; items.push(it); }
+              break;
+            }
+          });
+          res({ name: v.name, dir: v.dir, items: items });
+        });
+      });
     });
   }
   // procura também no que você já assistiu / Minha Lista (não depende do índice do catálogo)
