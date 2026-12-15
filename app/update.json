@@ -1,11 +1,11 @@
 {
-  "updated": "2026-12-15T21:09:20Z",
+  "updated": "2026-12-15T21:16:56Z",
   "apk": {
-    "versionCode": 22,
-    "versionName": "1.0.22",
-    "url": "https://github.com/deliafilipe/Trailers-Maik.flix/releases/download/apk-22/MaikFlix.apk",
-    "sha256": "2385e0f2618a533705212134dc937b2aef0ae00dd3e0de5d1c2d435e103a5514",
-    "notes": "Celular: TV que recusa o endereço do IPTV recebe o vídeo pelo celular"
+    "versionCode": 23,
+    "versionName": "1.0.23",
+    "url": "https://github.com/deliafilipe/Trailers-Maik.flix/releases/download/apk-23/MaikFlix.apk",
+    "sha256": "cbe66bf9b3f9acbef30ff0000ace6af637409c688fdad0cbf4c7b2d08814e5e2",
+    "notes": "Celular: busca por ator ou diretor (TMDB) cruzada com a lista"
   },
   "tv": {
     "version": "1.22.3",
