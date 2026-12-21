@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-21T21:17:15Z",
+  "updated": "2026-12-21T21:18:02Z",
   "apk": {
     "versionCode": 28,
     "versionName": "1.0.28",
@@ -9,17 +9,17 @@
     "notes": "Celular: segurança reforçada, login que volta direto para o app e player VLC atualizado"
   },
   "tv": {
-    "version": "1.22.6",
-    "url": "https://github.com/deliafilipe/Trailers-Maik.flix/releases/download/tv-1.22.6/com.filipe.flixtv_1.22.6_all.ipk",
-    "sha256": "96bffdf78a45b2eb0a2d9ef7db7ff36c51414aa62b162fd68516367b36ab066f",
-    "notes": "Card de apoio por Pix também nos canais ao vivo"
+    "version": "1.23.0",
+    "url": "https://github.com/deliafilipe/Trailers-Maik.flix/releases/download/tv-1.23.0/com.filipe.flixtv_1.23.0_all.ipk",
+    "sha256": "208ab7c375217d58975f6acae50ccd92522ded3bd1d9f4a5f4bbc0c466225a80",
+    "notes": "Segurança: a TV mostra um número para confirmar o login, e \"Assistir na TV\" passa a usar uma sala privada da sua conta"
   },
   "samsung": {
-    "version": "1.22.6",
-    "url": "https://github.com/deliafilipe/Trailers-Maik.flix/releases/download/tv-1.22.6/MaikFlix_1.22.6_sem-assinatura.wgt",
-    "sha256": "18a78d433593ca2187aed0481920aa4244bf39c005326cf2fece27c36bc5702f",
-    "project": "https://github.com/deliafilipe/Trailers-Maik.flix/releases/download/tv-1.22.6/MaikFlix-Samsung_1.22.6_projeto.zip",
-    "projectSha256": "248d4c11b33e4bd64262f172447cb3a48a0f4219913ef227e30c24e482aa309c",
-    "notes": "Card de apoio por Pix também nos canais ao vivo"
+    "version": "1.23.0",
+    "url": "https://github.com/deliafilipe/Trailers-Maik.flix/releases/download/tv-1.23.0/MaikFlix_1.23.0_sem-assinatura.wgt",
+    "sha256": "7a5ee7e1591ed6a5a51e5282959a53e795c2a2de9a0c6cf57b531295d3f67c39",
+    "project": "https://github.com/deliafilipe/Trailers-Maik.flix/releases/download/tv-1.23.0/MaikFlix-Samsung_1.23.0_projeto.zip",
+    "projectSha256": "b1cf84bb3a3e4613beec5266507ef230b4b022f0433e4960f3b51f9b13a1af31",
+    "notes": "Segurança: a TV mostra um número para confirmar o login, e \"Assistir na TV\" passa a usar uma sala privada da sua conta"
   }
 }
