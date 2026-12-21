@@ -1,11 +1,11 @@
 {
-  "updated": "2026-12-21T16:48:12Z",
+  "updated": "2026-12-21T16:55:44Z",
   "apk": {
-    "versionCode": 23,
-    "versionName": "1.0.23",
-    "url": "https://github.com/deliafilipe/Trailers-Maik.flix/releases/download/apk-23/MaikFlix.apk",
-    "sha256": "cbe66bf9b3f9acbef30ff0000ace6af637409c688fdad0cbf4c7b2d08814e5e2",
-    "notes": "Celular: busca por ator ou diretor (TMDB) cruzada com a lista"
+    "versionCode": 24,
+    "versionName": "1.0.24",
+    "url": "https://github.com/deliafilipe/Trailers-Maik.flix/releases/download/apk-24/MaikFlix.apk",
+    "sha256": "199d42cc9f689d8022560753ffe1df393c4e68ddd9dabc440d56cf0682b377cf",
+    "notes": "Celular: card de apoio por Pix no player (botão Copiar Pix, ~10 s no início)"
   },
   "tv": {
     "version": "1.22.5",
