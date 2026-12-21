@@ -6,6 +6,7 @@ import json, os, shutil, subprocess, sys, tarfile, io, zipfile, time
 B = os.path.dirname(os.path.abspath(__file__))
 ARGS = [a for a in sys.argv[1:] if not a.startswith("--")]
 STORE = "--store" in sys.argv          # versão para a LG Content Store (só o .ipk)
+HD720 = "--720" in sys.argv            # pacote extra 1280x720 para TVs LG Full HD (a loja separa por resolução)
 SRC, TZ, OUT = B + "/src", B + "/tizen", ARGS[0] if ARGS else B + "/out"
 os.makedirs(OUT, exist_ok=True)
 ver = json.load(open(SRC + "/appinfo.json"))["version"]
@@ -40,6 +41,19 @@ def store_cfg(data):                   # loja: liga o modo loja e codifica as ch
     t = t.rstrip()[:-2] + ",store:true};\n"
     return t.encode("utf-8")
 
+def hd720_html(data):                  # 1280x720: a página continua desenhada em 1920x1080 e é reduzida a 2/3
+    t = data.decode("utf-8")
+    tag = '<link rel="stylesheet" href="style.css">'
+    assert tag in t
+    css = ('<style>html{width:1280px!important;height:720px!important;overflow:hidden}'
+           'body{-webkit-transform:scale(.6666667);transform:scale(.6666667);'
+           '-webkit-transform-origin:0 0;transform-origin:0 0}</style>')
+    return t.replace(tag, tag + "\n" + css, 1).encode("utf-8")
+
+def hd720_info(data):
+    j = json.loads(data.decode("utf-8")); j["resolution"] = "1280x720"
+    return json.dumps(j, indent=2, ensure_ascii=False).encode("utf-8")
+
 def stamp_ver(data):                   # grava a versão no app.js (a TV nem sempre consegue ler o appinfo.json)
     assert b'/*@APPVER*/""' in data
     return data.replace(b'/*@APPVER*/""', ('"%s"' % ver).encode(), 1)
@@ -57,16 +71,18 @@ for d, _, fs in sorted(os.walk(SRC)):
         data = open(os.path.join(d, f), "rb").read()
         if rel == "." and f == "app.js": data = stamp_ver(data)
         if STORE and rel == "." and f == "config.js": data = store_cfg(data)
+        if HD720 and rel == "." and f == "index.html": data = hd720_html(data)
+        if HD720 and rel == "." and f == "appinfo.json": data = hd720_info(data)
         files.append((APP + "/" + (f if rel == "." else rel + "/" + f), data))
 data_tgz = tar_gz(files)
 size_kb = sum(len(x[1]) for x in files if x[1]) // 1024
 ctl = open(B + "/lgmeta/control").read()
 ctl = "\n".join(("Version: " + ver) if l.startswith("Version:") else ("Installed-Size: %d" % size_kb) if l.startswith("Installed-Size:") else l for l in ctl.splitlines()) + "\n"
-ipk = OUT + "/com.filipe.flixtv_%s_all.ipk" % ver
+ipk = OUT + "/com.filipe.flixtv_%s%s_all.ipk" % (ver, "_720p" if HD720 else "")
 ar(ipk, [("debian-binary", b"2.0\n"), ("control.tar.gz", tar_gz([("control", ctl.encode())])), ("data.tar.gz", data_tgz)])
 
-if STORE:
-    print("versão", ver, "(LG Content Store)"); print(" ", ipk); sys.exit(0)
+if STORE or HD720:
+    print("versão", ver, "(LG Content Store)" if STORE else "(1280x720)"); print(" ", ipk); sys.exit(0)
 
 # ---------------- Samsung ----------------
 proj = OUT + "/MaikFlix-Samsung_" + ver
