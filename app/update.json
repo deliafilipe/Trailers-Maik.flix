@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-21T22:39:55Z",
+  "updated": "2026-12-21T22:40:15Z",
   "apk": {
     "versionCode": 29,
     "versionName": "1.0.29",
@@ -9,17 +9,17 @@
     "notes": "Celular: abertura animada, card de Pix novo e anúncio Maik Ads (a cada 20 min)"
   },
   "tv": {
-    "version": "1.23.0",
-    "url": "https://github.com/deliafilipe/Trailers-Maik.flix/releases/download/tv-1.23.0/com.filipe.flixtv_1.23.0_all.ipk",
-    "sha256": "208ab7c375217d58975f6acae50ccd92522ded3bd1d9f4a5f4bbc0c466225a80",
-    "notes": "Segurança: a TV mostra um número para confirmar o login, e \"Assistir na TV\" passa a usar uma sala privada da sua conta"
+    "version": "1.24.0",
+    "url": "https://github.com/deliafilipe/Trailers-Maik.flix/releases/download/tv-1.24.0/com.filipe.flixtv_1.24.0_all.ipk",
+    "sha256": "8d80b7f9f59bf3d67fb2bb13b42cf6140db966eb474d71dde4b8c39eeca96b64",
+    "notes": "Abertura animada com som, card de Pix novo e anúncio Maik Ads (a cada 20 min)"
   },
   "samsung": {
-    "version": "1.23.0",
-    "url": "https://github.com/deliafilipe/Trailers-Maik.flix/releases/download/tv-1.23.0/MaikFlix_1.23.0_sem-assinatura.wgt",
-    "sha256": "7a5ee7e1591ed6a5a51e5282959a53e795c2a2de9a0c6cf57b531295d3f67c39",
-    "project": "https://github.com/deliafilipe/Trailers-Maik.flix/releases/download/tv-1.23.0/MaikFlix-Samsung_1.23.0_projeto.zip",
-    "projectSha256": "b1cf84bb3a3e4613beec5266507ef230b4b022f0433e4960f3b51f9b13a1af31",
-    "notes": "Segurança: a TV mostra um número para confirmar o login, e \"Assistir na TV\" passa a usar uma sala privada da sua conta"
+    "version": "1.24.0",
+    "url": "https://github.com/deliafilipe/Trailers-Maik.flix/releases/download/tv-1.24.0/MaikFlix_1.24.0_sem-assinatura.wgt",
+    "sha256": "9f04211791879c83a1dbf7f85d1b323f7121d230a9165ddf9578252deb8d9bce",
+    "project": "https://github.com/deliafilipe/Trailers-Maik.flix/releases/download/tv-1.24.0/MaikFlix-Samsung_1.24.0_projeto.zip",
+    "projectSha256": "9c561462df9bca4b237e1dcf4ec582db709247a08f1aa523ea62fb777b024b3c",
+    "notes": "Abertura animada com som, card de Pix novo e anúncio Maik Ads (a cada 20 min)"
   }
 }
