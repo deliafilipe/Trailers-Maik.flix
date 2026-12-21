@@ -16,6 +16,7 @@
 <link rel="stylesheet" href="../tizen/tizen.css">
 </head>
 <body>
+  <div id="intro"></div>
   <!-- ============ LOADING ============ -->
   <div id="loading" class="screen active">
     <div class="loadBox">
@@ -144,7 +145,13 @@
     </div>
     <div id="osdCenter"></div>
     <div id="seekBubble"></div>
-    <div id="donate"><div class="dnHead"><img class="dnPaw" src="img/paw.png" alt=""><span class="dnBrand">Maik<b>.Flix</b></span></div><div id="dnQr"></div><div id="dnTitle"></div><div id="dnText"></div><div class="dnBar"><div id="dnFill"></div></div></div>
+    <div id="donate">
+      <div id="dnCard"><div class="dnGl"></div>
+        <div class="dnA"><div class="dnH dnH1">Curtindo o<br><b>Maik<i>.Flix</i></b>?</div><div class="dnQr" id="dnQr"></div><div class="dnS">Escaneie no app do seu banco<br><b>Pix de qualquer valor</b></div></div>
+        <div class="dnB"><div class="dnH"><img class="dnWord" src="img/maikads.png" alt="Maik Ads"><div class="dnSub" id="adTitle"></div></div><div class="dnQr" id="adQr"></div><div class="dnS" id="adText"></div></div>
+        <div class="dnSh"></div></div>
+      <div id="dnPaw"></div>
+    </div>
     <div id="chanOsd"></div>
     <div id="chanList"><div class="clHead" id="clHead"></div><div id="clVp"><div id="clItems"></div></div></div>
     <div id="subs"></div>

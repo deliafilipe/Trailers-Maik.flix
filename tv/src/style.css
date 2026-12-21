@@ -798,28 +798,74 @@ body.ptr .navi:hover, body.ptr .btn:hover, body.ptr .key:hover, body.ptr .pill:h
 /* número do filme na saga (aba Coleções) */
 .card .ord { position: absolute; left: 10px; bottom: 14px; min-width: 36px; height: 36px; padding: 0 8px; border-radius: 18px; background: rgba(8,8,12,.78); color: #fff; font-weight: 800; font-size: 19px; line-height: 36px; text-align: center; box-shadow: 0 2px 8px rgba(0,0,0,.5); z-index: 2; }
 
-/* ---------- card de apoio (Pix) — vertical, ~10 s no início de filme/episódio ---------- */
-#donate { position: absolute; left: 76px; top: 64px; width: 252px; height: 438px; padding: 22px 21px 0; border-radius: 22px; display: none; text-align: center; overflow: hidden;
-  background: #120a0d;
-  background: -webkit-radial-gradient(50% 0%, circle, rgba(229,20,20,.55) 0%, rgba(229,20,20,0) 62%), -webkit-linear-gradient(top, #1c0b10 0%, #0d0a0e 70%, #0a090c 100%);
-  background: radial-gradient(circle at 50% 0%, rgba(229,20,20,.55) 0%, rgba(229,20,20,0) 62%), linear-gradient(to bottom, #1c0b10 0%, #0d0a0e 70%, #0a090c 100%);
-  border: 1px solid rgba(255,255,255,.1); box-shadow: 0 18px 46px rgba(0,0,0,.6);
-  opacity: 0; -webkit-transform: translateX(-30px); transform: translateX(-30px);
-  -webkit-transition: opacity .45s, top .35s, -webkit-transform .45s; transition: opacity .45s, top .35s, transform .45s; }
+/* ---------- abertura animada (só ao ligar o app) ---------- */
+#intro { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; z-index: 9000; display: none; background: #0b0b0f; }
+#intro.on { display: block; }
+#intro video { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; }
+#intro.out { opacity: 0; -webkit-transition: opacity .4s; transition: opacity .4s; }
+
+/* ---------- card de apoio (Pix, 15 s) que vira o anúncio (Maik Ads, 15 s) ----------
+   #donate: on > open (abre a partir da pata) > ads (a pata vira verde) > close */
+#donate { position: absolute; left: 76px; top: 134px; width: 392px; height: 596px; display: none;
+  -webkit-transition: top .35s; transition: top .35s; }
 #donate.on { display: block; }
-#donate.in { opacity: 1; -webkit-transform: translateX(0); transform: translateX(0); }
-#osd:not(.hide) ~ #donate { top: 222px; }
-#player.live #osd:not(.hide) ~ #donate { top: 64px; }        /* ao vivo não há botões no canto */
-.dnHead { height: 40px; line-height: 40px; white-space: nowrap; }
-.dnPaw { display: inline-block; vertical-align: middle; height: 30px; width: auto; margin: -4px 9px 0 0; }
-.dnBrand { display: inline-block; vertical-align: middle; font-size: 27px; font-weight: 900; letter-spacing: -.5px; color: #fff; }
-.dnBrand b { font-weight: 900; color: #e51414; }
-#dnQr { width: 210px; height: 210px; margin: 16px 0 0; padding: 11px; border-radius: 12px; background: #fff; }
-#dnQr svg { display: block; width: 188px; height: 188px; }
-#dnTitle { margin-top: 22px; font-size: 21px; font-weight: 800; letter-spacing: 3.5px; line-height: 30px; text-transform: uppercase; color: #fff; }
-#dnText { margin-top: 10px; height: 30px; line-height: 30px; font-size: 14px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; color: #32bcad; white-space: nowrap; }
-.dnBar { position: absolute; left: 0; right: 0; bottom: 0; height: 5px; background: rgba(255,255,255,.08); }
-#dnFill { width: 100%; height: 5px; background: #e51414; -webkit-transform-origin: 0 0; transform-origin: 0 0; }
-#donate.run #dnFill { -webkit-animation: dnCount 10s linear forwards; animation: dnCount 10s linear forwards; }
-@-webkit-keyframes dnCount { from { -webkit-transform: scaleX(1); } to { -webkit-transform: scaleX(0); } }
-@keyframes dnCount { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+#osd:not(.hide) ~ #donate { top: 196px; }
+#player.live #osd:not(.hide) ~ #donate { top: 134px; }        /* ao vivo não há botões no canto */
+#dnCard { position: absolute; left: 0; top: 0; width: 392px; height: 596px; border-radius: 34px; overflow: hidden; opacity: 0; text-align: center;
+  background: #0c0c11;
+  background: -webkit-radial-gradient(50% -20px, 340px 210px, rgba(229,9,20,.42), rgba(229,9,20,0)), -webkit-linear-gradient(top, #17131a, #0c0c11 45%, #09090d);
+  background: radial-gradient(340px 210px at 50% -20px, rgba(229,9,20,.42), rgba(229,9,20,0)), linear-gradient(to bottom, #17131a, #0c0c11 45%, #09090d);
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,.1); }
+.dnGl { position: absolute; left: 0; top: 0; width: 392px; height: 596px; border-radius: 34px; opacity: 0;
+  background: #0b0e12;
+  background: -webkit-radial-gradient(50% -20px, 340px 210px, rgba(0,214,150,.4), rgba(0,214,150,0)), -webkit-linear-gradient(top, #0f1a1a, #0b0e12 45%, #090a0e);
+  background: radial-gradient(340px 210px at 50% -20px, rgba(0,214,150,.4), rgba(0,214,150,0)), linear-gradient(to bottom, #0f1a1a, #0b0e12 45%, #090a0e);
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,.1); -webkit-transition: opacity .45s; transition: opacity .45s; }
+#donate.ads .dnGl { opacity: 1; }
+.dnA, .dnB { position: absolute; left: 0; top: 0; width: 392px; }
+.dnH { margin-top: 88px; height: 64px; font-size: 27px; font-weight: 700; letter-spacing: -.7px; line-height: 32px; color: #fff; }
+.dnH b { font-weight: 900; } .dnH b i { font-style: normal; color: #ff2a35; }
+.dnWord { display: block; height: 30px; width: auto; margin: 0 auto; }
+.dnSub { margin-top: 5px; height: 28px; padding: 0 20px; font-size: 21px; line-height: 28px; font-weight: 600; color: #e9e9ee; letter-spacing: -.3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dnQr { position: relative; width: 322px; height: 322px; margin: 20px auto 0; }
+.dnQr svg { position: absolute; left: 0; top: 0; width: 322px; height: 322px; }
+.dnS { margin-top: 17px; height: 52px; padding: 0 20px; font-size: 19px; line-height: 26px; font-weight: 400; color: #b4b4bf; overflow: hidden; }
+.dnS b { color: #fff; font-weight: 700; }
+.dnA > div, .dnB > div { opacity: 0; }
+#donate.open .dnA > div { -webkit-animation: dnUp .5s cubic-bezier(.2,.8,.3,1) both; animation: dnUp .5s cubic-bezier(.2,.8,.3,1) both; }
+#donate.open .dnA > .dnQr { -webkit-animation-delay: .08s; animation-delay: .08s; }
+#donate.open .dnA > .dnS { -webkit-animation-delay: .18s; animation-delay: .18s; }
+#donate.ads .dnA > div { -webkit-animation: dnOff .18s linear both; animation: dnOff .18s linear both; }
+#donate.ads .dnB > div { -webkit-animation: dnUp .5s cubic-bezier(.2,.8,.3,1) .38s both; animation: dnUp .5s cubic-bezier(.2,.8,.3,1) .38s both; }
+#donate.ads .dnB > .dnQr { -webkit-animation-delay: .46s; animation-delay: .46s; }
+#donate.ads .dnB > .dnS { -webkit-animation-delay: .58s; animation-delay: .58s; }
+#donate.close .dnB > div, #donate.close:not(.ads) .dnA > div { -webkit-animation: dnOff .18s linear both; animation: dnOff .18s linear both; }
+#donate.open #dnCard { opacity: 1; -webkit-animation: dnOpen .5s cubic-bezier(.2,.9,.3,1) both; animation: dnOpen .5s cubic-bezier(.2,.9,.3,1) both; }
+#donate.close #dnCard { -webkit-animation: dnClose .3s cubic-bezier(.6,0,.9,.4) .14s both; animation: dnClose .3s cubic-bezier(.6,0,.9,.4) .14s both; }
+.dnSh { position: absolute; left: -220px; top: -80px; width: 110px; height: 800px; -webkit-transform: rotate(18deg); transform: rotate(18deg);
+  background: -webkit-linear-gradient(left, rgba(255,255,255,0), rgba(255,255,255,.13), rgba(255,255,255,0)); background: linear-gradient(to right, rgba(255,255,255,0), rgba(255,255,255,.13), rgba(255,255,255,0)); }
+#donate.open .dnSh { -webkit-animation: dnShine .9s linear .7s; animation: dnShine .9s linear .7s; }
+#donate.ads .dnSh { -webkit-animation: dnShine2 .9s linear .9s; animation: dnShine2 .9s linear .9s; }
+#dnPaw { position: absolute; left: 93px; top: -74px; width: 205px; height: 175px; background: url(img/dnpaw.png) 0 0 no-repeat; -webkit-transform: translateY(198px); transform: translateY(198px); }
+#donate.open #dnPaw { -webkit-transform: translateY(0); transform: translateY(0); -webkit-transition: -webkit-transform .42s cubic-bezier(.2,.8,.3,1); transition: transform .42s cubic-bezier(.2,.8,.3,1); }
+#donate.ads #dnPaw { -webkit-animation: dnBump .62s ease-in-out; animation: dnBump .62s ease-in-out; }
+#donate.close #dnPaw { -webkit-animation: dnPawOut .26s cubic-bezier(.6,0,.9,.4) .3s both; animation: dnPawOut .26s cubic-bezier(.6,0,.9,.4) .3s both; }
+.dnRun { stroke-dasharray: 1110; -webkit-animation: dnCount 13s linear both; animation: dnCount 13s linear both; }
+@-webkit-keyframes dnUp { from { opacity: 0; -webkit-transform: translateY(26px); } to { opacity: 1; -webkit-transform: translateY(0); } }
+@keyframes dnUp { from { opacity: 0; transform: translateY(26px); } to { opacity: 1; transform: translateY(0); } }
+@-webkit-keyframes dnOff { from { opacity: 1; } to { opacity: 0; } }
+@keyframes dnOff { from { opacity: 1; } to { opacity: 0; } }
+@-webkit-keyframes dnOpen { from { opacity: 0; -webkit-clip-path: inset(0 130px 596px 130px round 34px); } 12% { opacity: 1; } to { opacity: 1; -webkit-clip-path: inset(0 0 0 0 round 34px); } }
+@keyframes dnOpen { from { opacity: 0; clip-path: inset(0 130px 596px 130px round 34px); } 12% { opacity: 1; } to { opacity: 1; clip-path: inset(0 0 0 0 round 34px); } }
+@-webkit-keyframes dnClose { from { opacity: 1; -webkit-clip-path: inset(0 0 0 0 round 34px); } 85% { opacity: 1; } to { opacity: 0; -webkit-clip-path: inset(0 130px 560px 130px round 34px); } }
+@keyframes dnClose { from { opacity: 1; clip-path: inset(0 0 0 0 round 34px); } 85% { opacity: 1; } to { opacity: 0; clip-path: inset(0 130px 560px 130px round 34px); } }
+@-webkit-keyframes dnShine { from { left: -220px; } to { left: 580px; } }
+@keyframes dnShine { from { left: -220px; } to { left: 580px; } }
+@-webkit-keyframes dnShine2 { from { left: -220px; } to { left: 580px; } }
+@keyframes dnShine2 { from { left: -220px; } to { left: 580px; } }
+@-webkit-keyframes dnBump { from { -webkit-transform: scale(1); } 50% { -webkit-transform: scale(1.07); } to { -webkit-transform: scale(1); } }
+@keyframes dnBump { from { transform: scale(1); } 50% { transform: scale(1.07); } to { transform: scale(1); } }
+@-webkit-keyframes dnPawOut { from { opacity: 1; -webkit-transform: scale(1); } to { opacity: 0; -webkit-transform: translateY(40px) scale(.1); } }
+@keyframes dnPawOut { from { opacity: 1; transform: scale(1); } to { opacity: 0; transform: translateY(40px) scale(.1); } }
+@-webkit-keyframes dnCount { from { stroke-dashoffset: 0; } to { stroke-dashoffset: 1110; } }
+@keyframes dnCount { from { stroke-dashoffset: 0; } to { stroke-dashoffset: 1110; } }

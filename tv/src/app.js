@@ -2806,8 +2806,8 @@
     show("player"); startVideo(url); showOsd(); donateArm();
     clearInterval(P.saveT); P.saveT = setInterval(saveProg, 5000);
   }
-  /* ---------- apoio por Pix: card de ~10 s no começo de cada filme/episódio (CFG.donate) ---------- */
-  var DN = { armed: false, url: "", t1: null, t2: null, t3: null, last: {}, qr: null };
+  /* ---------- apoio por Pix (15 s) que vira o anúncio do Maik Ads (15 s): no começo e depois a cada 20 min assistindo (CFG.donate / CFG.ads) ---------- */
+  var DN = { every: 20 * 60000, hold: 15000, on: false, live: false, key: "", t1: null, ts: [], fr: null, last: 0 };
   function dnAscii(t, n) {
     var a = "ÁÀÂÃÄáàâãäÉÈÊËéèêëÍÌÎÏíìîïÓÒÔÕÖóòôõöÚÙÛÜúùûüÇçÑñ", b = "AAAAAaaaaaEEEEeeeeIIIIiiiiOOOOOoooooUUUUuuuuCcNn", o = "", i, k;
     t = String(t || "");
@@ -2830,38 +2830,105 @@
     if (!d || !(d.pix || d.url) || PROF.kids || (STORE && !d.store)) return null;   // loja LG: só com donate.store:true
     return d;
   }
+  // anúncio: o do config.js; se o arquivo no GitHub tiver outro, vale o de lá (troca de anunciante sem atualizar o app)
+  function adClean(a) {
+    function t(v, n) { return String(v == null ? "" : v).replace(/[\u0000-\u001f<>]/g, " ").substring(0, n); }
+    if (!a || typeof a !== "object" || !/^https:\/\/[^\s"'<>]{4,190}$/.test(String(a.link || ""))) return null;
+    return { title: t(a.title, 34), text: t(a.text, 32), strong: t(a.strong, 30), link: String(a.link) };
+  }
+  function adCfg() {
+    var a = CFG.ads, r = store("ad1");
+    if (!a) return null;
+    if (r && r.off) return null;
+    return adClean(r) || adClean(a);
+  }
+  function adLoad() {                                      // busca o anúncio atual (só texto e link https)
+    var a = CFG.ads;
+    if (!a || !a.url || STORE) return;
+    try {
+      var x = new XMLHttpRequest();
+      x.open("GET", a.url + "?t=" + Math.floor(Date.now() / 600000)); x.timeout = 15000;
+      x.onload = function () {
+        if (x.status !== 200 || x.responseText.length > 4000) return;
+        try { var j = JSON.parse(x.responseText); if (j && j.off === true) store("ad1", { off: true }); else if (adClean(j)) store("ad1", adClean(j)); } catch (e) {}
+      };
+      x.send();
+    } catch (e) {}
+  }
+  // QR com os pontos suavizados e os 3 cantos retos (os cantos arredondados atrapalham a leitura) + contorno do tempo
+  function dnQrSvg(text, color, id) {
+    var M = FlixQR.matrix(text), n = M.length, S = 270, u = S / n, o = (322 - S) / 2, d = "", r, c;
+    function on(a, b) { return a >= 0 && b >= 0 && a < n && b < n && M[a][b]; }
+    function fin(a, b) { return (a < 7 && b < 7) || (a < 7 && b >= n - 7) || (a >= n - 7 && b < 7); }
+    function f(v) { return Math.round(v * 100) / 100; }
+    for (r = 0; r < n; r++) for (c = 0; c < n; c++) if (on(r, c)) {
+      var U = on(r - 1, c), D = on(r + 1, c), L = on(r, c - 1), R = on(r, c + 1), q = fin(r, c) ? 0 : u * .42, e = .15;
+      var a1 = U || L ? 0 : q, a2 = U || R ? 0 : q, a3 = D || R ? 0 : q, a4 = D || L ? 0 : q;
+      var x = o + c * u, y = o + r * u, X = x + u + (R ? e : 0), Y = y + u + (D ? e : 0);
+      d += "M" + f(x + a1) + " " + f(y) + "H" + f(X - a2) + "Q" + f(X) + " " + f(y) + " " + f(X) + " " + f(y + a2) + "V" + f(Y - a3) + "Q" + f(X) + " " + f(Y) + " " + f(X - a3) + " " + f(Y) +
+        "H" + f(x + a4) + "Q" + f(x) + " " + f(Y) + " " + f(x) + " " + f(Y - a4) + "V" + f(y + a1) + "Q" + f(x) + " " + f(y) + " " + f(x + a1) + " " + f(y) + "Z";
+    }
+    var ring = 'x="3" y="3" width="316" height="316" rx="35" fill="none" stroke-width="4"';
+    return '<svg viewBox="0 0 322 322"><rect x="8" y="8" width="306" height="306" rx="28" fill="#fff"/><path fill="#0b0b10" d="' + d + '"/>' +
+      '<rect ' + ring + ' stroke="rgba(255,255,255,.14)"/><rect id="' + id + '" ' + ring + ' stroke="' + color + '" stroke-linecap="round"/></svg>';
+  }
   function donateArm() {                                   // ao abrir filme/episódio ou canal ao vivo
-    var live = P.mode === "live", box = $("donate");
-    if (live && DN.live && box && box.className.indexOf("in") >= 0) return;   // trocando de canal com o card na tela: deixa terminar
+    var live = P.mode === "live";
+    if (live && DN.live && DN.on) return;                  // trocando de canal com o card na tela: deixa terminar
+    DN.live = live;
     donateHide();
-    var d = donateCfg();
-    DN.live = live; DN.key = live ? "live" : P.url; DN.url = P.url;   // ao vivo: no máximo 1 vez a cada 30 min, troque de canal à vontade
-    DN.armed = !!d && !(DN.last[DN.key] && Date.now() - DN.last[DN.key] < 30 * 60000);
   }
-  function donatePlaying() {                               // primeiro "playing" do título/canal: espera um pouco e mostra
-    if (!DN.armed || (P.mode !== "vod" && P.mode !== "live") || DN.url !== P.url) return;
-    DN.armed = false;
-    clearTimeout(DN.t1); DN.t1 = setTimeout(donateShow, 2500);
+  function donatePlaying() { if (!DN.on && !DN.t1) donatePlan(2500); }
+  function donatePlan(min) {                               // marca a próxima vez: 20 min depois da última, não importa o título ou canal
+    clearTimeout(DN.t1); DN.t1 = null;
+    if (!donateCfg() || (P.mode !== "vod" && P.mode !== "live")) return;
+    if (!DN.img) { DN.img = new Image(); DN.img.src = "img/dnpaw.png"; }
+    var last = DN.last || +store("dnLast") || 0, now = Date.now();
+    if (last > now) last = 0;                              // relógio da TV mudou
+    DN.t1 = setTimeout(donateShow, Math.max(min, last ? last + DN.every - now : 0));
   }
+  function dnFrames(a, b) {                                // anda os quadros da patinha (folha de 9 colunas)
+    var t0 = Date.now(), el = $("dnPaw");
+    clearInterval(DN.fr);
+    function set() {
+      var k = Math.min(b, a + Math.floor((Date.now() - t0) * .03));
+      el.style.backgroundPosition = (-205 * (k % 9)) + "px " + (-175 * Math.floor(k / 9)) + "px";
+      if (k >= b) clearInterval(DN.fr);
+    }
+    set(); DN.fr = setInterval(set, 33);
+  }
+  function dnRing(id) { var e = $(id); if (e) { e.setAttribute("class", "dnRun"); } }
   function donateShow() {
-    var d = donateCfg(), box = $("donate");
-    if (!d || (P.mode !== "vod" && P.mode !== "live") || screen !== "player" || P.nuShown || P.ppShown || P.cl) return;
-    DN.last[DN.key] = Date.now();
-    if (!DN.qr) DN.qr = FlixQR.svg(d.url || pixCode(d.pix, d.name, d.city), 188, "#0b0b0f", "#ffffff");
-    $("dnQr").innerHTML = DN.qr;
-    $("dnTitle").innerHTML = esc(d.title || "Apoie o projeto").replace(" o ", " o<br>");
-    $("dnText").textContent = d.text || "Pix · qualquer valor";
-    box.className = "on";
-    void box.offsetWidth;                                  // reinicia a transição e a barra
-    box.className = "on in run";
-    clearTimeout(DN.t2); DN.t2 = setTimeout(donateHide, 10000);
+    DN.t1 = null;
+    var d = donateCfg(), box = $("donate"), ad = adCfg();
+    if (!d || (P.mode !== "vod" && P.mode !== "live")) return;
+    var left = P.mode === "vod" && video.duration && isFinite(video.duration) ? video.duration - video.currentTime : 1e9;
+    if (screen !== "player" || P.nuShown || P.ppShown || P.cl || SP.open || video.paused || left < 60) { DN.t1 = setTimeout(donateShow, 15000); return; }   // hora ruim: tenta de novo
+    DN.last = Date.now(); store("dnLast", DN.last); DN.on = true;
+    $("dnQr").innerHTML = dnQrSvg(d.url || pixCode(d.pix, d.name, d.city), "#ff1f2b", "dnR1");
+    if (ad) {
+      $("adQr").innerHTML = dnQrSvg(ad.link, "#10e8a0", "dnR2");
+      $("adTitle").textContent = ad.title;
+      $("adText").innerHTML = esc(ad.text) + "<br><b>" + esc(ad.strong) + "</b>";
+    }
+    function at(ms, f) { DN.ts.push(setTimeout(f, ms)); }
+    var H = DN.hold, end = ad ? H * 2 : H;
+    box.className = "on"; dnFrames(0, 44);
+    at(900, function () { box.className = "on open"; });
+    at(1700, function () { dnRing("dnR1"); });
+    if (ad) {
+      at(H, function () { box.className = "on open ads"; dnFrames(45, 70); });
+      at(H + 1300, function () { dnRing("dnR2"); });
+    }
+    at(end, function () { box.className += " close"; });
+    at(end + 700, function () { donateHide(); donatePlan(DN.every); });
   }
   function donateHide() {
-    clearTimeout(DN.t1); clearTimeout(DN.t2); clearTimeout(DN.t3);
+    clearTimeout(DN.t1); DN.t1 = null; clearInterval(DN.fr);
+    for (var i = 0; i < DN.ts.length; i++) clearTimeout(DN.ts[i]);
+    DN.ts = []; DN.on = false;
     var box = $("donate");
-    if (!box || box.className.indexOf("on") < 0) return;
-    box.className = "on";
-    DN.t3 = setTimeout(function () { box.className = ""; }, 500);
+    if (box) box.className = "";
   }
   function playEpisode(s, ep, startAt, from) {
     playVod(s, ep.url, s.name, startAt, ep, from, "T" + ep.season + " E" + ep.episode + "  ·  " + epTitle(s, ep));
@@ -3604,6 +3671,7 @@
      --------------------------------------------------------- */
   var lastKey = 0, lastCode = 0, lastTs = 0;
   document.addEventListener("keydown", function (e) {
+    if (INTRO) { introEnd(true); e.preventDefault(); return; }          // abertura: qualquer tecla pula
     var k = e.keyCode, now = Date.now();
     if (k >= 37 && k <= 40) {
       e.preventDefault();
@@ -5294,5 +5362,39 @@
     clearCache: function () { return Promise.all([dbClear("cat"), dbClear("tm"), dbPut("kv", "catalog", null)]); }
   };
 
+  /* ---------- abertura animada: só ao ligar o app; qualquer tecla pula; se o vídeo não tocar, segue direto ---------- */
+  var INTRO = null;
+  function introEnd(now) {
+    if (!INTRO) return;
+    var v = INTRO.v, box = $("intro");
+    clearTimeout(INTRO.t); clearTimeout(INTRO.m); INTRO = null;
+    box.className = "on out";
+    setTimeout(function () {
+      try { v.pause(); v.removeAttribute("src"); v.load(); } catch (e) {}
+      box.innerHTML = ""; box.className = "";
+    }, now ? 60 : 420);
+  }
+  function introRun() {
+    try { if (sessionStorage.getItem("mfIntro")) return; sessionStorage.setItem("mfIntro", "1"); } catch (e) { return; }
+    var box = $("intro"), v = document.createElement("video");
+    if (!box || !v.canPlayType) return;
+    INTRO = { v: v, t: null, m: null };
+    v.setAttribute("preload", "auto"); v.setAttribute("playsinline", ""); v.volume = .8;
+    v.addEventListener("ended", function () { introEnd(); });
+    v.addEventListener("error", function () { introEnd(true); });
+    v.addEventListener("playing", function () { if (INTRO && INTRO.v === v) { clearTimeout(INTRO.t); INTRO.t = setTimeout(introEnd, 3400); } });
+    INTRO.t = setTimeout(function () { introEnd(true); }, 2500);      // não começou a tocar: não segura o app
+    INTRO.m = setTimeout(introEnd, 6500);
+    box.appendChild(v); box.className = "on";
+    v.src = "img/abertura.mp4";
+    var pr = v.play();
+    if (pr && pr["catch"]) pr["catch"](function () {                   // navegador que não deixa tocar com som: toca sem som
+      if (!INTRO || INTRO.v !== v) return;
+      v.muted = true; var p2 = v.play(); if (p2 && p2["catch"]) p2["catch"](function () { introEnd(true); });
+    });
+  }
+
+  introRun();
   start();
+  setTimeout(adLoad, 6000);
 })();

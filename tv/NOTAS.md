@@ -1,4 +1,7 @@
-TVs LG (webOS) e Samsung (Tizen). Atualização de segurança.
+TVs LG (webOS) e Samsung (Tizen).
 
-- Entrar com a conta: a TV mostra um número ao lado do QR code e o celular pede esse número antes de conectar. Um link enviado por outra pessoa não basta mais para entrar na sua conta
-- "Assistir na TV": o celular e a TV conversam em uma sala privada da conta, e a TV só toca títulos da própria lista
+- Abertura animada com som ao ligar o app (qualquer tecla pula)
+- Card de apoio por Pix com visual novo e a patinha em movimento
+- Maik Ads: depois do Pix, o card vira o anúncio, com QR code para o WhatsApp
+- O card aparece no começo e depois a cada 20 minutos assistindo (15 s de Pix e 15 s de anúncio)
+- O texto e o link do anúncio podem ser trocados sem atualizar o app
