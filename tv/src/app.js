@@ -2816,7 +2816,7 @@
   }
   function pixCode(key, name, city) {                     // BR Code estático do Pix (sem valor: quem paga escolhe)
     function f(id, v) { v = String(v); return id + (v.length < 10 ? "0" : "") + v.length + v; }
-    var p = f("00", "01") + f("26", f("00", "br.gov.bcb.pix") + f("01", key)) + f("52", "0000") + f("53", "986") + f("58", "BR") +
+    var p = f("00", "01") + f("01", "11") + f("26", f("00", "BR.GOV.BCB.PIX") + f("01", key)) + f("52", "0000") + f("53", "986") + f("58", "BR") +
       f("59", dnAscii(name, 25).toUpperCase() || "MAIKFLIX") + f("60", dnAscii(city, 15).toUpperCase() || "BRASIL") + f("62", f("05", "***")) + "6304";
     var crc = 0xFFFF, i, j;
     for (i = 0; i < p.length; i++) {
