@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-21T23:11:32Z",
+  "updated": "2026-12-21T23:11:45Z",
   "apk": {
     "versionCode": 30,
     "versionName": "1.0.30",
@@ -9,17 +9,17 @@
     "notes": "Celular: aviso de atualização sempre baixa a versão mais nova"
   },
   "tv": {
-    "version": "1.24.0",
-    "url": "https://github.com/deliafilipe/Trailers-Maik.flix/releases/download/tv-1.24.0/com.filipe.flixtv_1.24.0_all.ipk",
-    "sha256": "8d80b7f9f59bf3d67fb2bb13b42cf6140db966eb474d71dde4b8c39eeca96b64",
-    "notes": "Abertura animada com som, card de Pix novo e anúncio Maik Ads (a cada 20 min)"
+    "version": "1.24.1",
+    "url": "https://github.com/deliafilipe/Trailers-Maik.flix/releases/download/tv-1.24.1/com.filipe.flixtv_1.24.1_all.ipk",
+    "sha256": "ebe0fd44b7b25dbdb35c69634a696df7b9c04d8d206aa92c9cbf0afaf85d1120",
+    "notes": "Card de Pix e Maik Ads menor, abertura animada com som"
   },
   "samsung": {
-    "version": "1.24.0",
-    "url": "https://github.com/deliafilipe/Trailers-Maik.flix/releases/download/tv-1.24.0/MaikFlix_1.24.0_sem-assinatura.wgt",
-    "sha256": "9f04211791879c83a1dbf7f85d1b323f7121d230a9165ddf9578252deb8d9bce",
-    "project": "https://github.com/deliafilipe/Trailers-Maik.flix/releases/download/tv-1.24.0/MaikFlix-Samsung_1.24.0_projeto.zip",
-    "projectSha256": "9c561462df9bca4b237e1dcf4ec582db709247a08f1aa523ea62fb777b024b3c",
-    "notes": "Abertura animada com som, card de Pix novo e anúncio Maik Ads (a cada 20 min)"
+    "version": "1.24.1",
+    "url": "https://github.com/deliafilipe/Trailers-Maik.flix/releases/download/tv-1.24.1/MaikFlix_1.24.1_sem-assinatura.wgt",
+    "sha256": "17e430f93672ef0297f7c16046c14f9c84b1315ab24b8015970008aa9fbd952d",
+    "project": "https://github.com/deliafilipe/Trailers-Maik.flix/releases/download/tv-1.24.1/MaikFlix-Samsung_1.24.1_projeto.zip",
+    "projectSha256": "ef3d8efff3e6e08009f292641944b400e4fdf0fbd0f35d7de674cebbbcbd9f44",
+    "notes": "Card de Pix e Maik Ads menor, abertura animada com som"
   }
 }
