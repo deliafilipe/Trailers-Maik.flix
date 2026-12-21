@@ -1,12 +1,12 @@
 {
-  "updated": "2026-12-21T21:18:02Z",
+  "updated": "2026-12-21T22:39:55Z",
   "apk": {
-    "versionCode": 28,
-    "versionName": "1.0.28",
-    "url": "https://github.com/deliafilipe/Trailers-Maik.flix/releases/download/apk-28/MaikFlix.apk",
-    "sha256": "158d4935057392c84314cd3855fb0bcc07c4a6a015085820e0172c009289f281",
+    "versionCode": 29,
+    "versionName": "1.0.29",
+    "url": "https://github.com/deliafilipe/Trailers-Maik.flix/releases/download/apk-29/MaikFlix.apk",
+    "sha256": "346fe449fb4b34249ab04a3f89c61ac2750006376c255bb58c60fb10b3b6b82b",
     "chave": 1,
-    "notes": "Celular: segurança reforçada, login que volta direto para o app e player VLC atualizado"
+    "notes": "Celular: abertura animada, card de Pix novo e anúncio Maik Ads (a cada 20 min)"
   },
   "tv": {
     "version": "1.23.0",
