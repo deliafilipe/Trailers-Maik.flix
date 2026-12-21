@@ -806,11 +806,12 @@ body.ptr .navi:hover, body.ptr .btn:hover, body.ptr .key:hover, body.ptr .pill:h
 
 /* ---------- card de apoio (Pix, 15 s) que vira o anúncio (Maik Ads, 15 s) ----------
    #donate: on > open (abre a partir da pata) > ads (a pata vira verde) > close */
-#donate { position: absolute; left: 76px; top: 134px; width: 392px; height: 596px; display: none;
+#donate { position: absolute; left: 76px; top: 116px; width: 392px; height: 596px; display: none;
+  -webkit-transform: scale(.78); transform: scale(.78); -webkit-transform-origin: 0 0; transform-origin: 0 0;   /* desenhado em 392x596, mostrado a 78% */
   -webkit-transition: top .35s; transition: top .35s; }
 #donate.on { display: block; }
-#osd:not(.hide) ~ #donate { top: 196px; }
-#player.live #osd:not(.hide) ~ #donate { top: 134px; }        /* ao vivo não há botões no canto */
+#osd:not(.hide) ~ #donate { top: 200px; }
+#player.live #osd:not(.hide) ~ #donate { top: 116px; }        /* ao vivo não há botões no canto */
 #dnCard { position: absolute; left: 0; top: 0; width: 392px; height: 596px; border-radius: 34px; overflow: hidden; opacity: 0; text-align: center;
   background: #0c0c11;
   background: -webkit-radial-gradient(50% -20px, 340px 210px, rgba(229,9,20,.42), rgba(229,9,20,0)), -webkit-linear-gradient(top, #17131a, #0c0c11 45%, #09090d);
@@ -826,10 +827,10 @@ body.ptr .navi:hover, body.ptr .btn:hover, body.ptr .key:hover, body.ptr .pill:h
 .dnH { margin-top: 88px; height: 64px; font-size: 27px; font-weight: 700; letter-spacing: -.7px; line-height: 32px; color: #fff; }
 .dnH b { font-weight: 900; } .dnH b i { font-style: normal; color: #ff2a35; }
 .dnWord { display: block; height: 30px; width: auto; margin: 0 auto; }
-.dnSub { margin-top: 5px; height: 28px; padding: 0 20px; font-size: 21px; line-height: 28px; font-weight: 600; color: #e9e9ee; letter-spacing: -.3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dnSub { margin-top: 5px; height: 28px; padding: 0 20px; font-size: 24px; line-height: 28px; font-weight: 600; color: #e9e9ee; letter-spacing: -.3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .dnQr { position: relative; width: 322px; height: 322px; margin: 20px auto 0; }
 .dnQr svg { position: absolute; left: 0; top: 0; width: 322px; height: 322px; }
-.dnS { margin-top: 17px; height: 52px; padding: 0 20px; font-size: 19px; line-height: 26px; font-weight: 400; color: #b4b4bf; overflow: hidden; }
+.dnS { margin-top: 16px; height: 54px; padding: 0 20px; font-size: 22px; line-height: 27px; font-weight: 400; color: #b4b4bf; overflow: hidden; }
 .dnS b { color: #fff; font-weight: 700; }
 .dnA > div, .dnB > div { opacity: 0; }
 #donate.open .dnA > div { -webkit-animation: dnUp .5s cubic-bezier(.2,.8,.3,1) both; animation: dnUp .5s cubic-bezier(.2,.8,.3,1) both; }
