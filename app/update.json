@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-15T21:16:56Z",
+  "updated": "2026-12-21T16:41:50Z",
   "apk": {
     "versionCode": 23,
     "versionName": "1.0.23",
@@ -8,17 +8,17 @@
     "notes": "Celular: busca por ator ou diretor (TMDB) cruzada com a lista"
   },
   "tv": {
-    "version": "1.22.3",
-    "url": "https://github.com/deliafilipe/Trailers-Maik.flix/releases/download/tv-1.22.3/com.filipe.flixtv_1.22.3_all.ipk",
-    "sha256": "ee5972df5c2821ee7bfadde29c33a9ea034bee4e98dd7a10d5dd8e21c1a07b42",
-    "notes": "Busca por ator ou diretor: digite o nome e veja os filmes e séries dele"
+    "version": "1.22.4",
+    "url": "https://github.com/deliafilipe/Trailers-Maik.flix/releases/download/tv-1.22.4/com.filipe.flixtv_1.22.4_all.ipk",
+    "sha256": "dd7052ee4645be6de4675e9d56460bf6821c7176c8cbcbd276407a88332d3b9f",
+    "notes": "Card de apoio por Pix no início de filmes e episódios"
   },
   "samsung": {
-    "version": "1.22.3",
-    "url": "https://github.com/deliafilipe/Trailers-Maik.flix/releases/download/tv-1.22.3/MaikFlix_1.22.3_sem-assinatura.wgt",
-    "sha256": "f900725809c98ee6d2496bd30f4d51f6aa2ba9a69c4620fe68eb4bbbc9b7cdbc",
-    "project": "https://github.com/deliafilipe/Trailers-Maik.flix/releases/download/tv-1.22.3/MaikFlix-Samsung_1.22.3_projeto.zip",
-    "projectSha256": "e60ba2977d59c6fef3529c5551752c44b3d9a9854b842e7c63aa8740e3e212b4",
-    "notes": "Busca por ator ou diretor: digite o nome e veja os filmes e séries dele"
+    "version": "1.22.4",
+    "url": "https://github.com/deliafilipe/Trailers-Maik.flix/releases/download/tv-1.22.4/MaikFlix_1.22.4_sem-assinatura.wgt",
+    "sha256": "ed405800f8b4b52d08127d8b7c57326f4c4943c2c12d8246f1a2f42e7255af0d",
+    "project": "https://github.com/deliafilipe/Trailers-Maik.flix/releases/download/tv-1.22.4/MaikFlix-Samsung_1.22.4_projeto.zip",
+    "projectSha256": "ec6c53685c547328ef4a74c4b27d0422b1b3f1360190c9f10b00687e0f1b5e53",
+    "notes": "Card de apoio por Pix no início de filmes e episódios"
   }
 }
