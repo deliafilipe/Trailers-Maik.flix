@@ -1,11 +1,12 @@
 {
-  "updated": "2026-12-21T19:27:35Z",
+  "updated": "2026-12-21T21:17:15Z",
   "apk": {
-    "versionCode": 27,
-    "versionName": "1.0.27",
-    "url": "https://github.com/deliafilipe/Trailers-Maik.flix/releases/download/apk-27/MaikFlix.apk",
-    "sha256": "1d7f29b4bced4b22befcdad46b82bdf3d8ceb97b15e3bf4a61f2dc48f12b34a0",
-    "notes": "Celular: card de apoio no formato pílula (anel de tempo, fonte Inter, botão Copiar Pix com ícone)"
+    "versionCode": 28,
+    "versionName": "1.0.28",
+    "url": "https://github.com/deliafilipe/Trailers-Maik.flix/releases/download/apk-28/MaikFlix.apk",
+    "sha256": "158d4935057392c84314cd3855fb0bcc07c4a6a015085820e0172c009289f281",
+    "chave": 1,
+    "notes": "Celular: segurança reforçada, login que volta direto para o app e player VLC atualizado"
   },
   "tv": {
     "version": "1.22.6",
