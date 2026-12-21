@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-21T16:41:50Z",
+  "updated": "2026-12-21T16:48:12Z",
   "apk": {
     "versionCode": 23,
     "versionName": "1.0.23",
@@ -8,17 +8,17 @@
     "notes": "Celular: busca por ator ou diretor (TMDB) cruzada com a lista"
   },
   "tv": {
-    "version": "1.22.4",
-    "url": "https://github.com/deliafilipe/Trailers-Maik.flix/releases/download/tv-1.22.4/com.filipe.flixtv_1.22.4_all.ipk",
-    "sha256": "dd7052ee4645be6de4675e9d56460bf6821c7176c8cbcbd276407a88332d3b9f",
-    "notes": "Card de apoio por Pix no início de filmes e episódios"
+    "version": "1.22.5",
+    "url": "https://github.com/deliafilipe/Trailers-Maik.flix/releases/download/tv-1.22.5/com.filipe.flixtv_1.22.5_all.ipk",
+    "sha256": "a88fbbbd9e075c447af295e10559cf3a9818afe70cad70e09a25b20d1b79308f",
+    "notes": "Card de apoio por Pix no formato vertical"
   },
   "samsung": {
-    "version": "1.22.4",
-    "url": "https://github.com/deliafilipe/Trailers-Maik.flix/releases/download/tv-1.22.4/MaikFlix_1.22.4_sem-assinatura.wgt",
-    "sha256": "ed405800f8b4b52d08127d8b7c57326f4c4943c2c12d8246f1a2f42e7255af0d",
-    "project": "https://github.com/deliafilipe/Trailers-Maik.flix/releases/download/tv-1.22.4/MaikFlix-Samsung_1.22.4_projeto.zip",
-    "projectSha256": "ec6c53685c547328ef4a74c4b27d0422b1b3f1360190c9f10b00687e0f1b5e53",
-    "notes": "Card de apoio por Pix no início de filmes e episódios"
+    "version": "1.22.5",
+    "url": "https://github.com/deliafilipe/Trailers-Maik.flix/releases/download/tv-1.22.5/MaikFlix_1.22.5_sem-assinatura.wgt",
+    "sha256": "2d6f51e15a005bcf3efebad01940f9213bf6e37830e3a24d69762b1284dbf0eb",
+    "project": "https://github.com/deliafilipe/Trailers-Maik.flix/releases/download/tv-1.22.5/MaikFlix-Samsung_1.22.5_projeto.zip",
+    "projectSha256": "50d8829367d36c4dba7b171cf5b0fc4ff79268248693afe13ead859b3cf551e4",
+    "notes": "Card de apoio por Pix no formato vertical"
   }
 }
