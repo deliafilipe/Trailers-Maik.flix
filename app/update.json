@@ -1,11 +1,11 @@
 {
-  "updated": "2026-12-21T17:10:44Z",
+  "updated": "2026-12-21T17:18:47Z",
   "apk": {
-    "versionCode": 25,
-    "versionName": "1.0.25",
-    "url": "https://github.com/deliafilipe/Trailers-Maik.flix/releases/download/apk-25/MaikFlix.apk",
-    "sha256": "e6ba5e6f4e252ff357a54822d4d17a6fcc42dc262844bcb8cd75bf0e538ae25d",
-    "notes": "Celular: apoio por Pix também ao vivo; TV sem o app (DLNA) mostra 10 s de tela de apoio antes do vídeo"
+    "versionCode": 26,
+    "versionName": "1.0.26",
+    "url": "https://github.com/deliafilipe/Trailers-Maik.flix/releases/download/apk-26/MaikFlix.apk",
+    "sha256": "4991ecf4fc36c91893b2dd06548d62f8f147de45f59a6a28195228be9ddc8dcc",
+    "notes": "Celular: tela de apoio na TV sem o app em 4K (ocupa a tela toda em TVs 4K)"
   },
   "tv": {
     "version": "1.22.6",
