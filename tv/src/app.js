@@ -2765,7 +2765,7 @@
   function playLive(it, from, list) {
     if (screen !== "player") P.from = from || screen;
     saveProg(); clearInterval(P.saveT);
-    P.mode = "live"; P.it = it; P.url = it.url; P.ep = null; P.seekT = null;
+    P.mode = "live"; P.it = it; P.url = it.url; P.ep = null; P.seekT = null; donateHide();
     if (list && list.indexOf(it) >= 0) P.zap = list;
     else if (P.zap.indexOf(it) < 0) P.zap = memItems("live", it.cat) || [it];
     $("player").classList.add("live"); P.oz = "bar";
@@ -2803,8 +2803,63 @@
     $("osdFill").style.width = "0"; $("osdBuf").style.width = "0"; $("osdRemain").textContent = ""; $("osdCur").textContent = ""; $("osdEnd").textContent = "";
     $("osdHelp").innerHTML = "";
     P.oz = "bar"; P.ob = 0; P.oc = 0; renderOsdCtl();
-    show("player"); startVideo(url); showOsd();
+    show("player"); startVideo(url); showOsd(); donateArm();
     clearInterval(P.saveT); P.saveT = setInterval(saveProg, 5000);
+  }
+  /* ---------- apoio por Pix: card de ~10 s no começo de cada filme/episódio (CFG.donate) ---------- */
+  var DN = { armed: false, url: "", t1: null, t2: null, t3: null, last: {}, qr: null };
+  function dnAscii(t, n) {
+    var a = "ÁÀÂÃÄáàâãäÉÈÊËéèêëÍÌÎÏíìîïÓÒÔÕÖóòôõöÚÙÛÜúùûüÇçÑñ", b = "AAAAAaaaaaEEEEeeeeIIIIiiiiOOOOOoooooUUUUuuuuCcNn", o = "", i, k;
+    t = String(t || "");
+    for (i = 0; i < t.length; i++) { k = a.indexOf(t.charAt(i)); o += k >= 0 ? b.charAt(k) : t.charAt(i); }
+    return o.replace(/[^A-Za-z0-9 .\-]/g, "").substring(0, n);
+  }
+  function pixCode(key, name, city) {                     // BR Code estático do Pix (sem valor: quem paga escolhe)
+    function f(id, v) { v = String(v); return id + (v.length < 10 ? "0" : "") + v.length + v; }
+    var p = f("00", "01") + f("26", f("00", "br.gov.bcb.pix") + f("01", key)) + f("52", "0000") + f("53", "986") + f("58", "BR") +
+      f("59", dnAscii(name, 25).toUpperCase() || "MAIKFLIX") + f("60", dnAscii(city, 15).toUpperCase() || "BRASIL") + f("62", f("05", "***")) + "6304";
+    var crc = 0xFFFF, i, j;
+    for (i = 0; i < p.length; i++) {
+      crc ^= p.charCodeAt(i) << 8;
+      for (j = 0; j < 8; j++) crc = (crc & 0x8000) ? ((crc << 1) ^ 0x1021) & 0xFFFF : (crc << 1) & 0xFFFF;
+    }
+    return p + ("000" + crc.toString(16).toUpperCase()).slice(-4);
+  }
+  function donateCfg() {
+    var d = CFG.donate;
+    if (!d || !(d.pix || d.url) || PROF.kids || (STORE && !d.store)) return null;   // loja LG: só com donate.store:true
+    return d;
+  }
+  function donateArm() {                                   // chamado ao abrir um filme/episódio
+    donateHide();
+    var d = donateCfg();
+    DN.armed = !!d && !(DN.last[P.url] && Date.now() - DN.last[P.url] < 30 * 60000); // mesmo título reaberto em 30 min: não repete
+    DN.url = P.url;
+  }
+  function donatePlaying() {                               // primeiro "playing" do título: espera o OSD sumir e mostra
+    if (!DN.armed || P.mode !== "vod" || DN.url !== P.url) return;
+    DN.armed = false; DN.last[P.url] = Date.now();
+    clearTimeout(DN.t1); DN.t1 = setTimeout(donateShow, 2500);
+  }
+  function donateShow() {
+    var d = donateCfg(), box = $("donate");
+    if (!d || P.mode !== "vod" || screen !== "player" || P.nuShown || P.ppShown) return;
+    if (!DN.qr) DN.qr = FlixQR.svg(d.url || pixCode(d.pix, d.name, d.city), 168, "#0b0b0f", "#ffffff");
+    $("dnQr").innerHTML = DN.qr;
+    $("dnTitle").textContent = d.title || "Curtindo o Maik.Flix?";
+    $("dnText").textContent = d.text || "Faça um Pix de qualquer valor e ajude a manter o app no ar.";
+    $("dnHint").textContent = d.hint || "Aponte a câmera do celular";
+    box.className = "on";
+    void box.offsetWidth;                                  // reinicia a transição e a barra
+    box.className = "on in run";
+    clearTimeout(DN.t2); DN.t2 = setTimeout(donateHide, 10000);
+  }
+  function donateHide() {
+    clearTimeout(DN.t1); clearTimeout(DN.t2); clearTimeout(DN.t3);
+    var box = $("donate");
+    if (!box || box.className.indexOf("on") < 0) return;
+    box.className = "on";
+    DN.t3 = setTimeout(function () { box.className = ""; }, 500);
   }
   function playEpisode(s, ep, startAt, from) {
     playVod(s, ep.url, s.name, startAt, ep, from, "T" + ep.season + " E" + ep.episode + "  ·  " + epTitle(s, ep));
@@ -2826,7 +2881,7 @@
     hideNextUp(); hidePostPlay();
     scheduleRecs(8000);
     clearInterval(P.saveT); clearTimeout(P.seekTimer); clearTimeout(P.osdT);
-    closeChanList();
+    donateHide(); closeChanList();
     video.pause(); video.removeAttribute("src"); video.load();
     setCenter(""); pmsg(""); $("seekBubble").className = "";
     var wasVod = P.mode === "vod";
@@ -3505,7 +3560,7 @@
     P.start = 0;
     if (P.mode === "vod") { loadTidb(); autoSubs(); }
   });
-  video.addEventListener("playing", function () { pmsg(""); setCenter(""); showOsd(); if (P.it && BAD[P.it.key]) clearBad(P.it); });
+  video.addEventListener("playing", function () { pmsg(""); setCenter(""); showOsd(); if (P.it && BAD[P.it.key]) clearBad(P.it); donatePlaying(); });
   video.addEventListener("waiting", function () { setCenter("spin"); });
   video.addEventListener("pause", function () { updatePP(); if (P.mode === "vod" && !video.ended && screen === "player") { setCenter("pause"); showOsd(); } });
   video.addEventListener("play", function () { updatePP(); if ($("osdCenter").className === "pause") setCenter(""); });
