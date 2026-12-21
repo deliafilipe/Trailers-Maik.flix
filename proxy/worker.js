@@ -10,19 +10,22 @@
    Camadas de segurança:
      1. Só quem entrou com a conta Google do Maik.Flix (Supabase) recebe
         um tíquete; o tíquete é assinado (HMAC-SHA256) e vence em 24 h.
-     2. Lista de e-mails autorizados (ALLOWED_EMAILS): amigos de fora
-        não usam a sua ponte nem a sua cota do Cloudflare.
+     2. Lista de e-mails autorizados (ALLOWED_EMAILS): só quem está nela
+        usa a sua ponte e a sua cota do Cloudflare. Vazia = ninguém entra.
      3. Tíquete só é emitido para páginas do Maik.Flix (ALLOWED_ORIGINS).
      4. Endereços de vídeo de dentro das listas HLS são reescritos com
         assinatura própria (não dá para trocar o destino).
-     5. Bloqueia rede interna (localhost, 10.x, 192.168.x, ...), só
-        http/https, só GET/HEAD; nada de cookies ou cabeçalhos repassados.
+     5. Bloqueia rede interna (localhost, 10.x, 192.168.x, ...), e confere
+        de novo a cada redirecionamento; só http/https, só GET/HEAD; nada
+        de cookies ou cabeçalhos repassados.
      6. Opcional: ALLOWED_HOSTS limita a quais servidores IPTV a ponte vai.
-     7. Nada é gravado: a ponte não guarda usuário, senha nem endereços.
+     7. Limite de pedidos por endereço de internet no login da ponte.
+     8. Nada é gravado: a ponte não guarda usuário, senha nem endereços.
 
    Variáveis (Settings → Variables and Secrets):
      TICKET_SECRET   (Secret, obrigatório) texto aleatório longo (40+ caracteres)
-     ALLOWED_EMAILS  e-mails Google autorizados, separados por vírgula
+     ALLOWED_EMAILS  (obrigatório) e-mails Google autorizados, separados por
+                     vírgula. Um * libera qualquer conta (não recomendado).
      ALLOWED_HOSTS   (opcional) hosts do IPTV, separados por vírgula
      ALLOWED_ORIGINS (opcional) padrão: https://deliafilipe.github.io
      SUPABASE_URL / SUPABASE_KEY (opcionais) padrão: o projeto do Maik.Flix
@@ -95,6 +98,17 @@ async function verify(env, msg, sig) {
   return crypto.subtle.verify("HMAC", await hkey(env), bytes, enc.encode(msg)); // comparação em tempo constante
 }
 
+/* ---------- limite de pedidos (por endereço de internet, em cada servidor do Cloudflare) ---------- */
+const HITS = new Map();
+function limit(req, what, max) {
+  const ip = req.headers.get("CF-Connecting-IP") || "", now = Date.now(), k = what + "|" + ip;
+  if (!ip) return;
+  if (HITS.size > 5000) HITS.clear();
+  let h = HITS.get(k);
+  if (!h || now - h.t > 60000) { h = { t: now, n: 0 }; HITS.set(k, h); }
+  if (++h.n > max) throw new HttpError(429, "Muitos pedidos seguidos. Espere um minuto e tente de novo.");
+}
+
 class HttpError extends Error {
   constructor(status, msg) { super(msg); this.status = status; }
 }
@@ -127,6 +141,7 @@ function json(env, req, status, body) {
 async function issueTicket(req, env) {
   if (req.method !== "POST") throw new HttpError(405, "Use POST.");
   if (!allowedOrigin(env, req)) throw new HttpError(403, "Origem não autorizada.");
+  limit(req, "ticket", 20);
   const m = /^Bearer\s+(\S+)$/i.exec(req.headers.get("Authorization") || "");
   if (!m) throw new HttpError(401, "Entre com sua conta para usar a ponte.");
 
@@ -139,9 +154,13 @@ async function issueTicket(req, env) {
   const user = await r.json();
   if (!user || !user.id) throw new HttpError(401, "Conta inválida.");
 
+  // fechada por padrão: sem ALLOWED_EMAILS ninguém entra ("*" libera qualquer conta de propósito)
   const emails = list(env, "ALLOWED_EMAILS");
   const email = String(user.email || "").toLowerCase();
-  if (emails.length && emails.indexOf(email) < 0) throw new HttpError(403, "Esta conta não tem permissão para usar a ponte.");
+  const meta = user.app_metadata || {}, provs = [].concat(meta.providers || [], meta.provider || []);
+  if (!emails.length) throw new HttpError(403, "A ponte ainda não tem ninguém autorizado: preencha ALLOWED_EMAILS no Cloudflare.");
+  if (provs.indexOf("google") < 0) throw new HttpError(403, "Entre com a conta Google para usar a ponte.");
+  if (emails.indexOf("*") < 0 && (!email || emails.indexOf(email) < 0)) throw new HttpError(403, "Esta conta não tem permissão para usar a ponte.");
 
   const exp = Math.floor(Date.now() / 1000) + TICKET_TTL;
   const uid = b64uStr(user.id);
@@ -157,7 +176,7 @@ async function checkTicket(env, t) {
 
 /* ---------- destino ---------- */
 function isPrivateHost(h) {
-  h = h.toLowerCase().replace(/^\[|\]$/g, "");
+  h = h.toLowerCase().replace(/^\[|\]$/g, "").replace(/\.$/, "");
   if (h === "localhost" || /\.(localhost|local|internal|lan|home|intranet)$/.test(h)) return true;
   if (h === "metadata.google.internal") return true;
   const v4 = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(h);
@@ -166,7 +185,7 @@ function isPrivateHost(h) {
     return a === 0 || a === 10 || a === 127 || (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) ||
       (a === 192 && b === 168) || (a === 100 && b >= 64 && b <= 127) || a >= 224;
   }
-  if (h.indexOf(":") >= 0) return h === "::" || h === "::1" || /^f[cd]/.test(h) || /^fe[89ab]/.test(h) || /^::ffff:/.test(h);
+  if (h.indexOf(":") >= 0) return h === "::" || h === "::1" || /^f[cd]/.test(h) || /^fe[89a-f]/.test(h) || /^ff/.test(h) || /^::ffff:/.test(h) || /^64:ff9b:/.test(h);
   return false;
 }
 function isIpHost(h) { return /^\d{1,3}(\.\d{1,3}){3}$/.test(h) || h.indexOf(":") >= 0 || /^\[/.test(h); }
@@ -182,6 +201,7 @@ function parseTarget(raw, env, checkHosts) {
   }
   return u;
 }
+const PASS = ["Content-Type", "Content-Length", "Content-Range", "Accept-Ranges", "Last-Modified", "ETag"];   // só estes cabeçalhos passam
 const ON_CLOUDFLARE = typeof navigator !== "undefined" && navigator.userAgent === "Cloudflare-Workers";
 
 /* ---------- 2) buscar no IPTV ---------- */
@@ -196,14 +216,25 @@ async function relay(req, env, target) {
   h.set("User-Agent", req.headers.get("User-Agent") || "Mozilla/5.0");
   h.set("Accept", req.headers.get("Accept") || "*/*");
 
-  let up;
-  try {
-    up = await fetch(target.toString(), { method: req.method, headers: h, redirect: "follow" });
-  } catch (e) {
-    throw new HttpError(502, "O servidor IPTV não respondeu.");
+  // redirecionamento à mão: cada novo destino passa pelas mesmas regras (nada de cair na rede de casa)
+  let up, cur = target;
+  for (let hop = 0; ; hop++) {
+    try {
+      up = await fetch(cur.toString(), { method: req.method, headers: h, redirect: "manual" });
+    } catch (e) {
+      throw new HttpError(502, "O servidor IPTV não respondeu.");
+    }
+    const loc = up.status >= 300 && up.status < 400 && up.headers.get("Location");
+    if (!loc) break;
+    try { if (up.body) await up.body.cancel(); } catch (e) {}
+    if (hop >= 5) throw new HttpError(502, "O servidor IPTV redirecionou vezes demais.");
+    let next;
+    try { next = new URL(loc, cur).toString(); } catch (e) { throw new HttpError(502, "O servidor IPTV mandou um endereço inválido."); }
+    cur = parseTarget(next, env, false);
+    if (ON_CLOUDFLARE && isIpHost(cur.hostname)) throw new HttpError(502, "O servidor IPTV redireciona para um endereço IP e o Cloudflare não acessa IP direto. Use a ponte de casa.");
   }
 
-  const finalUrl = up.url || target.toString();
+  const finalUrl = cur.toString();
   const ct = up.headers.get("Content-Type") || "";
   const path = new URL(finalUrl).pathname;
   const len = +(up.headers.get("Content-Length") || 0);
@@ -217,9 +248,7 @@ async function relay(req, env, target) {
   }
 
   const out = baseHeaders(env, req);
-  ["Content-Type", "Content-Length", "Content-Range", "Accept-Ranges", "Last-Modified", "ETag"].forEach((k) => {
-    const v = up.headers.get(k); if (v) out.set(k, v);
-  });
+  PASS.forEach((k) => { const v = up.headers.get(k); if (v) out.set(k, v); });
   return new Response(req.method === "HEAD" ? null : up.body, { status: up.status, headers: out });
 }
 
@@ -238,6 +267,7 @@ async function homeOrigin(env) {
 }
 async function registerHome(req, env) {
   if (req.method !== "POST") throw new HttpError(405, "Use POST.");
+  limit(req, "registrar", 10);
   if (!env || !env.PONTE_KV) throw new HttpError(500, "Falta ligar um KV com o nome PONTE_KV ao Worker.");
   let b = null;
   try { b = await req.json(); } catch (e) {}
@@ -250,7 +280,7 @@ async function registerHome(req, env) {
   HOME = { url: b.url, at: Date.now() };
   return json(env, req, 200, { ok: true });
 }
-async function toHome(req, home, url) {
+async function toHome(env, req, home, url) {
   const h = new Headers();
   ["Range", "User-Agent", "Accept", "Origin"].forEach((k) => { const v = req.headers.get(k); if (v) h.set(k, v); });
   let r;
@@ -260,7 +290,10 @@ async function toHome(req, home, url) {
     throw new HttpError(502, "A ponte de casa (celular) está desligada ou sem internet.");
   }
   if (r.status === 530 || r.status === 1033) throw new HttpError(502, "A ponte de casa (celular) está desligada ou sem internet.");
-  return new Response(r.body, { status: r.status, headers: r.headers });
+  if (r.status >= 300 && r.status < 400) throw new HttpError(502, "A ponte de casa respondeu de um jeito inesperado.");
+  const out = baseHeaders(env, req);
+  PASS.forEach((k) => { const v = r.headers.get(k); if (v) out.set(k, v); });
+  return new Response(req.method === "HEAD" ? null : r.body, { status: r.status, headers: out });
 }
 async function signedUrl(env, abs) {
   const e = Math.floor(Date.now() / 1000) + SIGNED_TTL;
@@ -312,7 +345,7 @@ async function handle(req, env) {
   if (m) {
     if (!(await checkTicket(env, url.searchParams.get("t")))) throw new HttpError(401, "Tíquete inválido ou vencido.");
     const home = await homeOrigin(env);
-    if (home) return toHome(req, home, url);
+    if (home) return toHome(env, req, home, url);
     return relay(req, env, parseTarget(unb64uStr(m[1]), env, true));
   }
 
@@ -322,7 +355,7 @@ async function handle(req, env) {
     if (!/^\d+$/.test(e) || +e < Date.now() / 1000) throw new HttpError(401, "Link vencido.");
     if (!(await verify(env, "s|" + target + "|" + e, url.searchParams.get("s") || ""))) throw new HttpError(401, "Assinatura inválida.");
     const home = await homeOrigin(env);
-    if (home) return toHome(req, home, url);
+    if (home) return toHome(env, req, home, url);
     return relay(req, env, parseTarget(target, env, false));
   }
 

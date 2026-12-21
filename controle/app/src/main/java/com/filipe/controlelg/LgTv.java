@@ -9,14 +9,18 @@ import java.io.InputStream;
 import java.net.DatagramPacket;
 import java.net.DatagramSocket;
 import java.net.InetAddress;
+import java.security.MessageDigest;
 import java.security.SecureRandom;
+import java.security.cert.Certificate;
 import java.security.cert.X509Certificate;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import javax.net.ssl.SSLContext;
+import javax.net.ssl.SSLSession;
 import javax.net.ssl.SSLSocketFactory;
 import javax.net.ssl.TrustManager;
 import javax.net.ssl.X509TrustManager;
@@ -31,6 +35,10 @@ import okhttp3.WebSocketListener;
  * Conversa com a TV LG (webOS) pela rede local, pelo mesmo protocolo do app LG ThinQ:
  * WebSocket na porta 3001 (wss) ou 3000 (ws), pareamento com aceite na tela da TV,
  * e um segundo WebSocket ("pointer") para as teclas do controle e o touchpad.
+ *
+ * Segurança: a TV usa certificado próprio, então não há autoridade para conferir. O app guarda a
+ * impressão digital do certificado no 1º pareamento e só entrega a chave de pareamento à MESMA TV.
+ * Se o certificado mudar, a chave antiga não é enviada: a TV pede confirmação de novo na tela.
  */
 public class LgTv {
     public interface Listener {
@@ -49,6 +57,8 @@ public class LgTv {
     private String ip;
     private boolean secure, registered, pointerOpening;
     private int gen = 0;
+    private final Map<String, String> seen = new ConcurrentHashMap<>();   // endereço -> certificado visto na conexão atual
+    private volatile String livePin;                                      // certificado da conexão aberta
 
     public LgTv(Context ctx, Listener l) {
         this.ctx = ctx.getApplicationContext();
@@ -57,8 +67,19 @@ public class LgTv {
         this.http = buildClient();
     }
 
-    // A TV usa certificado próprio (autoassinado); a conexão é só dentro da rede de casa.
-    private static OkHttpClient buildClient() {
+    /** SHA-256 da chave pública do certificado que a TV apresentou */
+    private static String pinOf(SSLSession s) {
+        try {
+            Certificate[] c = s.getPeerCertificates();
+            byte[] d = MessageDigest.getInstance("SHA-256").digest(c[0].getPublicKey().getEncoded());
+            StringBuilder b = new StringBuilder();
+            for (byte x : d) b.append(String.format("%02x", x & 255));
+            return b.toString();
+        } catch (Exception e) { return null; }
+    }
+
+    // O certificado autoassinado é aceito para abrir a conexão; quem ele é, conferimos em register().
+    private OkHttpClient buildClient() {
         OkHttpClient.Builder b = new OkHttpClient.Builder()
                 .connectTimeout(4, TimeUnit.SECONDS)
                 .readTimeout(0, TimeUnit.SECONDS)
@@ -72,7 +93,13 @@ public class LgTv {
             SSLContext sc = SSLContext.getInstance("TLS");
             sc.init(null, new TrustManager[]{tm}, new SecureRandom());
             SSLSocketFactory sf = sc.getSocketFactory();
-            b.sslSocketFactory(sf, tm).hostnameVerifier((h, s) -> true);
+            b.sslSocketFactory(sf, tm).hostnameVerifier((h, s) -> {
+                String p = pinOf(s), live = livePin;
+                if (p == null) return false;
+                if (live != null) return live.equals(p);        // o canal das teclas tem de ser da mesma TV já conectada
+                seen.put(h, p);
+                return true;
+            });
         } catch (Exception ignored) {}
         return b.build();
     }
@@ -91,6 +118,7 @@ public class LgTv {
     public synchronized void disconnect() {
         gen++;
         registered = false;
+        livePin = null;
         if (pointer != null) { pointer.close(1000, null); pointer = null; }
         if (ws != null) { ws.close(1000, null); ws = null; }
     }
@@ -105,6 +133,7 @@ public class LgTv {
                 synchronized (LgTv.this) {
                     if (g != gen) { w.close(1000, null); return; }
                     opened = true; ws = w;
+                    livePin = sec ? seen.get(ip) : null;
                 }
                 register(w);
             }
@@ -119,16 +148,17 @@ public class LgTv {
 
     private void lost(int g, boolean opened, boolean sec, String why) {
         synchronized (this) { if (g != gen) return; }
-        if (!opened && sec) { open(false, g); return; }   // TVs mais antigas: só porta 3000
-        synchronized (this) { ws = null; pointer = null; registered = false; }
+        // TVs mais antigas só têm a porta 3000, sem criptografia. Uma TV que já conectou com criptografia nunca volta para ela.
+        if (!opened && sec && prefs.getString("pin:" + ip, null) == null) { open(false, g); return; }
+        synchronized (this) { ws = null; pointer = null; registered = false; livePin = null; }
         listener.onState(opened ? "closed" : "error", why);
     }
 
     private void register(WebSocket w) {
         try {
             JSONObject p = new JSONObject(readAsset("reg.json"));
-            String key = prefs.getString("key:" + ip, null);
-            if (key != null) p.put("client-key", key);
+            String key = prefs.getString("key:" + ip, null), pin = prefs.getString("pin:" + ip, null);
+            if (key != null && (pin == null || pin.equals(livePin))) p.put("client-key", key);
             JSONObject m = new JSONObject();
             m.put("type", "register");
             m.put("id", "register_0");
@@ -146,7 +176,10 @@ public class LgTv {
             JSONObject pl = o.optJSONObject("payload");
             if ("register_0".equals(id)) {
                 if ("registered".equals(type)) {
-                    if (pl != null && pl.has("client-key")) prefs.edit().putString("key:" + ip, pl.getString("client-key")).putString("last", ip).apply();
+                    SharedPreferences.Editor ed = prefs.edit();
+                    if (pl != null && pl.has("client-key")) ed.putString("key:" + ip, pl.getString("client-key")).putString("last", ip);
+                    if (livePin != null) ed.putString("pin:" + ip, livePin);
+                    ed.apply();
                     registered = true;
                     listener.onState("connected", ip);
                     openPointer();
@@ -276,7 +309,7 @@ public class LgTv {
     public boolean hasMac(String forIp) { return prefs.getString("mac:" + forIp, "").length() > 0; }
     public String lastIp() { return prefs.getString("last", ""); }
     public void forget(String forIp) {
-        prefs.edit().remove("key:" + forIp).remove("mac:" + forIp).apply();
+        prefs.edit().remove("key:" + forIp).remove("mac:" + forIp).remove("pin:" + forIp).apply();
         if (forIp.equals(prefs.getString("last", ""))) prefs.edit().remove("last").apply();
     }
 

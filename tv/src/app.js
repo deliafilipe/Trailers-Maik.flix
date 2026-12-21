@@ -4861,8 +4861,15 @@
     if (RT.open) closeRetro();
     if (DLG.open) { DLG.open = false; $("dialog").className = ""; }
   }
+  // do celular só vale o CÓDIGO do título: o endereço do vídeo é sempre montado aqui, no servidor da lista desta TV
+  function castItem(s) {
+    var o = s && s.o, img = function (u) { return /^https?:\/\//i.test(u || "") ? String(u).slice(0, 1000) : ""; };
+    if (!o || o.i == null || (s.t !== "movie" && s.t !== "series") || !/^[\w-]{1,40}$/.test(String(o.i))) return null;
+    return mk(s.t, String(s.c == null ? "" : s.c).slice(0, 60), { i: o.i, n: String(o.n || "").slice(0, 300), l: img(o.l), b: img(o.b),
+      r: +o.r || 0, a: +o.a || 0, p: String(o.p || "").slice(0, 3000), x: /^[a-z0-9]{1,5}$/i.test(o.x || "") ? o.x : "mp4" });
+  }
   function castPlay(m) {
-    var it = unsnap(m.s);
+    var it = castItem(m.s);
     if (!it || (it.type !== "movie" && it.type !== "series")) return;
     if (screen === "profiles" || screen === "loading") { toast("Escolha o perfil na TV e envie de novo"); return; }
     var from = screen === "player" ? P.from : screen;
@@ -5026,15 +5033,16 @@
     if (ACU.state === "qr") {
       var mode = ACU.from === "setup" ? "setup" : ACU.from === "list" ? "list" : "login";
       // a chave fica depois do "#": o navegador do celular não envia essa parte para nenhum servidor
-      var url = LOGIN_PAGE + "?p=" + ACU.pid + "&m=" + mode + "#k=" + MFCrypto.b64u(ACU.key);
+      var url = LOGIN_PAGE + "?p=" + ACU.pid + "&m=" + mode + "#k=" + MFCrypto.b64u(ACU.key) + "&n=1";   // n=1: esta TV mostra o número que a página vai pedir
+      var num = '<li>Digite no celular o número <span class="acNum">' + MFCrypto.num2(ACU.key, ACU.pid) + "</span></li>";
       h += '<div class="acQr">' + FlixQR.svg(url, 400, "#0b0b0f", "#ffffff") + "</div>" +
         (ACU.from === "list"
           ? '<div class="acTx"><div class="acK">TROCAR LISTA IPTV</div><div class="acT">Use o celular</div>' +
             '<div class="acS">Escaneie, entre com a sua conta Google e informe a lista nova.</div>' +
-            '<ol class="acSteps"><li>Aponte a câmera do celular para o QR code</li><li>Toque em <b>Entrar com Google</b></li><li>Toque em <b>Alterar</b> e salve a lista nova</li></ol>'
+            '<ol class="acSteps"><li>Aponte a câmera do celular para o QR code</li><li>Toque em <b>Entrar com Google</b></li>' + num + '<li>Salve a lista nova</li></ol>'
           : '<div class="acTx"><div class="acK">' + (ACU.from === "setup" ? "BEM-VINDO AO MAIK.FLIX" : "MAIK.FLIX NA SUA CONTA") + '</div><div class="acT">' + (ACU.from === "setup" ? "Vamos começar" : "Entre com o Google") + '</div>' +
             '<div class="acS">' + (ACU.from === "setup" ? "Entre com sua conta Google e informe a sua lista IPTV pelo celular — sem digitar nada com o controle." : "Seu histórico, a Minha Lista e os perfis ficam salvos na sua conta — em qualquer TV ou celular.") + '</div>' +
-            '<ol class="acSteps"><li>Aponte a câmera do celular para o QR code</li><li>Toque em <b>Entrar com Google</b></li><li>' + (ACU.from === "setup" ? "Informe os dados da sua lista IPTV" : "Pronto! Esta TV conecta sozinha") + "</li></ol>") +
+            '<ol class="acSteps"><li>Aponte a câmera do celular para o QR code</li><li>Toque em <b>Entrar com Google</b></li>' + num + "<li>" + (ACU.from === "setup" ? "Informe os dados da sua lista IPTV" : "Pronto! Esta TV conecta sozinha") + "</li></ol>") +
         '<div class="acLock">&#128274; Sua lista IPTV vai do celular para esta TV criptografada e não fica guardada na nuvem.</div>' +
         '<div class="acMsg">' + esc(ACU.msg || "") + "</div>";
     } else if (ACU.state === "busy") {

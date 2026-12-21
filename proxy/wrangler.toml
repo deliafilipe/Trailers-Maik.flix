@@ -8,6 +8,7 @@ workers_dev = true
 
 [vars]
 ALLOWED_ORIGINS = "https://deliafilipe.github.io"
+# Obrigatório: sem ALLOWED_EMAILS a ponte não libera ninguém.
 # ALLOWED_EMAILS = "seu.email@gmail.com"
 # ALLOWED_HOSTS = "servidor.do.iptv.com"
 

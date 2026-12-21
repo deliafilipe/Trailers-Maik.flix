@@ -21,16 +21,30 @@
   //   ({flix:"load", v, vol, start}) — muito mais rápido que recarregar o player a cada título.
   // Modo "?v=ID": compatível com versões antigas do app (toca um vídeo direto).
   function param(n) { var m = location.search.match(new RegExp("[?&]" + n + "=([^&]*)")); return m ? decodeURIComponent(m[1]) : ""; }
-  var startV = param("v"), vol = parseInt(param("vol"), 10) || 45, player = null, ready = false, pending = null, cur = startV;
-  function send(m) { try { parent.postMessage(JSON.stringify(m), "*"); } catch (e) {} }
-  function doLoad(m) {
-    cur = m.v; vol = m.vol || vol;
-    try { if (m.mute) player.mute(); else { player.unMute(); player.setVolume(vol); } } catch (e) {}
-    player.loadVideoById({ videoId: m.v, startSeconds: m.start || 0 });
+  // Só o Maik.Flix usa esta página: o app da TV (aberto do próprio aparelho, sem endereço http) ou o nosso site.
+  // Outro site que tente embutir a página fica com a tela preta e não recebe nem manda nada.
+  var MINE = "https://deliafilipe.github.io", LOCAL = /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/;
+  function allowed(o) { return !/^https?:/i.test(o || "") || o === MINE || LOCAL.test(o); }
+  function parentOrigin() { try { if (location.ancestorOrigins && location.ancestorOrigins.length) return location.ancestorOrigins[0]; } catch (e) {} return ""; }
+  function vid(s) { return /^[A-Za-z0-9_-]{6,20}$/.test(s || "") ? s : ""; }
+  function level(n) { n = parseInt(n, 10); return n > 0 && n <= 100 ? n : 45; }
+  var PO = parentOrigin(), OK = window.parent === window || allowed(PO);
+  var startV = vid(param("v")), vol = level(param("vol")), player = null, ready = false, pending = null, cur = startV;
+  function send(m) {
+    if (!OK || window.parent === window) return;
+    try { window.parent.postMessage(JSON.stringify(m), /^https?:/i.test(PO) ? PO : "*"); } catch (e) {}
   }
-  var tag = document.createElement("script");
-  tag.src = "https://www.youtube.com/iframe_api";
-  document.head.appendChild(tag);
+  function doLoad(m) {
+    cur = vid(m.v); if (!cur) return;
+    if (m.vol) vol = level(m.vol);
+    try { if (m.mute) player.mute(); else { player.unMute(); player.setVolume(vol); } } catch (e) {}
+    player.loadVideoById({ videoId: cur, startSeconds: Math.max(0, +m.start || 0) });
+  }
+  if (OK) {
+    var tag = document.createElement("script");
+    tag.src = "https://www.youtube.com/iframe_api";
+    document.head.appendChild(tag);
+  }
   window.onYouTubeIframeAPIReady = function () {
     var opts = {
       width: "100%", height: "100%",
@@ -51,12 +65,13 @@
     player = new YT.Player("p", opts);
   };
   window.addEventListener("message", function (e) {
+    if (!OK || window.parent === window || e.source !== window.parent || !allowed(e.origin)) return;
     var d; try { d = JSON.parse(e.data); } catch (x) { return; }
     if (!d || !d.flix) return;
     if (d.flix === "load") { if (ready) doLoad(d); else pending = d; }
     else if (d.flix === "stop") { cur = ""; pending = null; if (ready) try { player.stopVideo(); } catch (x) {} }
     else if (d.flix === "mute") { if (ready) try { player.mute(); player.playVideo(); } catch (x) {} }
-    else if (d.flix === "unmute") { if (ready) try { player.unMute(); player.setVolume(d.vol || vol); } catch (x) {} }
+    else if (d.flix === "unmute") { if (ready) try { player.unMute(); player.setVolume(d.vol ? level(d.vol) : vol); } catch (x) {} }
     else if (d.flix === "ping") send({ flix: "pong", ver: 2, ready: ready });
   });
 </script>

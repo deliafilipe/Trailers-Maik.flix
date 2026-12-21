@@ -124,5 +124,7 @@
     for (var j = 0; j < ct.length; j++) pt[j] = ct[j] ^ s[j];
     try { return fromUtf8(pt); } catch (e) { return null; }
   }
-  root.MFCrypto = { sha256: sha256, hmac: hmac, seal: seal, open: open, rand: rand, b64u: b64u, unb64u: unb64u, utf8: utf8, fromUtf8: fromUtf8, hex: hex };
+  // número de 2 dígitos que o aparelho e o celular calculam da mesma chave, para a pessoa conferir
+  function num2(k, id) { var h = hmac(k, utf8("mf-num|" + id)); return String(10 + ((h[0] << 8 | h[1]) % 90)); }
+  root.MFCrypto = { sha256: sha256, hmac: hmac, seal: seal, open: open, num2: num2, rand: rand, b64u: b64u, unb64u: unb64u, utf8: utf8, fromUtf8: fromUtf8, hex: hex };
 })(typeof window !== "undefined" ? window : this);

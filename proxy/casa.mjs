@@ -10,11 +10,14 @@
 
    Segurança: só escuta em 127.0.0.1 (nada aberto na rede de casa);
    cada pedido é conferido de novo aqui (tíquete ou assinatura);
+   só busca endereços da internet, nunca aparelhos da rede de casa;
    o segredo fica em ~/.maikflix-ponte.json, só com permissão do dono.
 
    Uso:  node casa.mjs
    ========================================================= */
 import http from "node:http";
+import dns from "node:dns";
+import net from "node:net";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -26,6 +29,31 @@ import ponte from "./worker.js";
 const WORKER_PADRAO = "https://maikflix-ponte.filipe-delia1.workers.dev";
 const PORTA = 8787;
 const ARQ = path.join(os.homedir(), ".maikflix-ponte.json");
+
+/* ---------- nunca buscar nada na rede de casa ----------
+   O nome do servidor é conferido no momento da conexão: se ele apontar para
+   o roteador, a TV, câmeras ou o próprio celular, a conexão nem começa. */
+const LOCAL = new net.BlockList();
+for (const [a, n] of [["0.0.0.0", 8], ["10.0.0.0", 8], ["100.64.0.0", 10], ["127.0.0.0", 8], ["169.254.0.0", 16], ["172.16.0.0", 12],
+  ["192.0.0.0", 24], ["192.168.0.0", 16], ["198.18.0.0", 15], ["224.0.0.0", 3]]) LOCAL.addSubnet(a, n, "ipv4");
+for (const [a, n] of [["::", 127], ["fc00::", 7], ["fe80::", 10], ["fec0::", 10], ["ff00::", 8]]) LOCAL.addSubnet(a, n, "ipv6");
+function ehLocal(ip) {
+  const m = /^64:ff9b::(?:([0-9a-f]{1,4}):)?([0-9a-f]{1,4})$/i.exec(ip);       // IPv4 dentro de IPv6 (redes só com IPv6)
+  if (m) { const a = parseInt(m[1] || "0", 16), b = parseInt(m[2], 16); ip = [a >> 8, a & 255, b >> 8, b & 255].join("."); }
+  return LOCAL.check(ip, net.isIPv6(ip) ? "ipv6" : "ipv4");
+}
+const lookupOriginal = dns.lookup;
+dns.lookup = function (host, opts, cb) {
+  if (typeof opts === "function") { cb = opts; opts = {}; }
+  if (typeof opts === "number") opts = { family: opts };
+  if (net.isIP(host)) return lookupOriginal(host, opts || {}, cb);      // endereço IP escrito já é barrado no worker.js
+  lookupOriginal(host, opts || {}, (err, addr, fam) => {
+    if (err) return cb(err);
+    const ips = Array.isArray(addr) ? addr.map((x) => x.address) : [addr];
+    if (ips.some(ehLocal)) return cb(Object.assign(new Error("endereço da rede de casa não permitido"), { code: "EPERM" }));
+    cb(null, addr, fam);
+  });
+};
 
 function log(...a) { console.log(new Date().toLocaleTimeString("pt-BR"), ...a); }
 
@@ -51,6 +79,8 @@ async function configurar() {
 function servidor(env) {
   const srv = http.createServer(async (req, res) => {
     try {
+      // aqui só chegam vídeos e listas já autorizados pelo Worker; o resto (tíquete, registro) é só no Worker
+      if (!/^\/[ps]\//.test(req.url || "")) { res.writeHead(404, { "Content-Type": "application/json" }); res.end('{"erro":"Não encontrado."}'); return; }
       const headers = new Headers();
       for (const [k, v] of Object.entries(req.headers)) if (typeof v === "string") headers.set(k, v);
       const r = await ponte.fetch(new Request("http://127.0.0.1:" + PORTA + req.url, { method: req.method, headers }), env);
@@ -130,4 +160,8 @@ const env = { TICKET_SECRET: c.secret, SELF_URL: c.worker };
 servidor(env);
 const t = tunel(c);
 log("Deixe esta tela aberta. Para sair: Ctrl+C.");
+if (!process.env.MF_PONTE && process.env.PREFIX) {
+  console.log("\nA ponte não se atualiza mais sozinha a cada início. Para instalar a versão nova do comando, rode uma vez:\n" +
+    "  curl -fsSL https://raw.githubusercontent.com/deliafilipe/Trailers-Maik.flix/main/proxy/termux.sh | bash\n");
+}
 for (const s of ["SIGINT", "SIGTERM"]) process.on(s, async () => { log("Desligando…"); await t.parar(); process.exit(0); });

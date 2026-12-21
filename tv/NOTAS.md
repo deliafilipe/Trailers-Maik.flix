@@ -1,4 +1,4 @@
-TVs LG (webOS) e Samsung (Tizen).
+TVs LG (webOS) e Samsung (Tizen). Atualização de segurança.
 
-- Corrigido: Coleções ficavam sem sagas quando a TV não tinha espaço para guardar as categorias do catálogo ("68 não abriram"). Agora a categoria que não está guardada é baixada do servidor para procurar as sagas, como acontece ao abrir a categoria
-- A versão do app passa a ser gravada no próprio app (a TV não conseguia ler o arquivo de versão e mostrava "v0")
+- Entrar com a conta: a TV mostra um número ao lado do QR code e o celular pede esse número antes de conectar. Um link enviado por outra pessoa não basta mais para entrar na sua conta
+- "Assistir na TV": o celular e a TV conversam em uma sala privada da conta, e a TV só toca títulos da própria lista

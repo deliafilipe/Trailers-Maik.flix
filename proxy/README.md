@@ -7,9 +7,11 @@ As TVs com o app instalado (.ipk / .wgt) **não usam** a ponte.
 ## Segurança
 
 - Só funciona para quem entrou com a conta Google do Maik.Flix **e** está em `ALLOWED_EMAILS`.
+  Sem essa variável a ponte fica fechada para todos. Um `*` libera qualquer conta (não recomendado).
 - O app recebe um tíquete assinado que vale 24 h e fica só na memória.
 - Os links de vídeo das listas HLS são assinados: não dá para usar a ponte para outro destino.
-- A ponte bloqueia a rede interna, só aceita leitura (GET/HEAD) e não repassa cookies.
+- A ponte bloqueia a rede interna, inclusive quando o servidor redireciona para lá, só aceita leitura (GET/HEAD) e não repassa cookies.
+- O login da ponte aceita no máximo 20 pedidos por minuto de cada endereço de internet.
 - Não guarda nada: usuário, senha e endereços só passam por ela.
 
 ## Publicar (pelo painel, uns 5 minutos)
@@ -19,7 +21,7 @@ As TVs com o app instalado (.ipk / .wgt) **não usam** a ponte.
 3. Apague tudo, cole o conteúdo de [`worker.js`](worker.js) e clique em **Deploy**.
 4. **Settings → Variables and Secrets**:
    - `TICKET_SECRET` (tipo **Secret**): um texto aleatório com 40 ou mais caracteres.
-   - `ALLOWED_EMAILS` (tipo Text): o seu e-mail do Google (e os de quem você liberar), separados por vírgula.
+   - `ALLOWED_EMAILS` (tipo Text, obrigatório): o seu e-mail do Google (e os de quem você liberar), separados por vírgula.
 5. Copie o endereço do Worker (ex.: `https://maikflix-ponte.SEU-NOME.workers.dev`).
    Abrir esse endereço deve mostrar `"ok": true`.
 6. Em `tv/src/config.js`, preencha `proxy:"https://maikflix-ponte.SEU-NOME.workers.dev"` e envie para o `main`.
@@ -47,8 +49,9 @@ Aí o celular de casa faz a busca no IPTV, e o Worker só repassa para ele.
 curl -fsSL https://raw.githubusercontent.com/deliafilipe/Trailers-Maik.flix/main/proxy/termux.sh | bash
 ```
 Na primeira vez ele pede o `TICKET_SECRET`. Depois disso, para ligar a ponte basta abrir o Termux e digitar `ponte`.
+A ponte não se atualiza sozinha. Para instalar uma versão nova, digite `ponte atualizar`: cada arquivo é conferido por SHA-256 antes de entrar.
 Deixe o Termux aberto, desligue a economia de bateria para ele e mantenha o celular no Wi-Fi de casa.
 O endereço `https://maikflix-ponte...workers.dev` deve mostrar `"casa": true`.
 
-Segurança: o celular só escuta em `127.0.0.1`, confere de novo tíquete e assinatura de cada pedido, e o registro no Worker
+Segurança: o celular só escuta em `127.0.0.1`, nunca busca nada em aparelhos da rede de casa, confere de novo tíquete e assinatura de cada pedido, e o registro no Worker
 é assinado com o `TICKET_SECRET` (endereço só do tipo `*.trycloudflare.com`, vence em 1 h e é renovado a cada 10 min).

@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0b0b0f">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-DOqQbLXqp0DPxBjfRW0o8RHaMw5dyoebD/ma2fhKcUw='; style-src 'unsafe-inline'; img-src data:; connect-src https://titaxncpdzztpewuoacl.supabase.co; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-ImMCWmcz4br0sjI8iAaNpl1xxeTd4qzw0Y5xXtyeBx0='; style-src 'unsafe-inline'; img-src data:; connect-src https://titaxncpdzztpewuoacl.supabase.co; base-uri 'none'; form-action 'none'">
 <title>Maik.Flix — Entrar</title>
 <style>
   * { box-sizing: border-box; }
@@ -41,6 +41,10 @@
   .sum b { color: #fff; } .sum { font-size: 15px; color: #c4c4cc; line-height: 1.7; }
   .hint { margin-top: 10px; font-size: 12.5px; color: #8a8a94; line-height: 1.5; }
   .msg { margin-top: 12px; font-size: 13.5px; color: #ff8a80; min-height: 18px; }
+  .warn { font-size: 14px; line-height: 1.55; color: #c4c4cc; border-color: #5a3a12; background: #1d1710; } .warn b { color: #fff; }
+  .num { display: block; width: 132px; height: 72px; margin: 24px auto 0; text-align: center; font-size: 38px; font-weight: 800; letter-spacing: 6px; padding-left: 18px; }
+  .chk { display: flex; align-items: flex-start; gap: 12px; margin: 18px 2px 0; text-align: left; font-size: 14.5px; color: #ddd; font-weight: 600; }
+  .chk input { flex: none; width: 22px; height: 22px; margin: 0; accent-color: #e50914; } .chk small { display: block; margin-top: 2px; font-size: 12.5px; color: #8a8a94; font-weight: 400; }
   .lock { margin-top: 18px; font-size: 12.5px; color: #7fd49a; line-height: 1.5; }
 </style>
 </head>
@@ -175,7 +179,9 @@
     for (var j = 0; j < ct.length; j++) pt[j] = ct[j] ^ s[j];
     try { return fromUtf8(pt); } catch (e) { return null; }
   }
-  root.MFCrypto = { sha256: sha256, hmac: hmac, seal: seal, open: open, rand: rand, b64u: b64u, unb64u: unb64u, utf8: utf8, fromUtf8: fromUtf8, hex: hex };
+  // número de 2 dígitos que o aparelho e o celular calculam da mesma chave, para a pessoa conferir
+  function num2(k, id) { var h = hmac(k, utf8("mf-num|" + id)); return String(10 + ((h[0] << 8 | h[1]) % 90)); }
+  root.MFCrypto = { sha256: sha256, hmac: hmac, seal: seal, open: open, num2: num2, rand: rand, b64u: b64u, unb64u: unb64u, utf8: utf8, fromUtf8: fromUtf8, hex: hex };
 })(typeof window !== "undefined" ? window : this);
 
 (function () {
@@ -202,19 +208,50 @@
     }).then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.text().then(function (t) { return t ? JSON.parse(t) : null; }); });
   }
 
-  var pid = q("p"), mode = q("m") || "", hash = location.hash || "", AT = "", RT = "", WHO = "", EMAIL = "", SUB = "", KEY = null;
+  var pid = q("p"), mode = q("m") || "", hash = location.hash || "", AT = "", RT = "", WHO = "", EMAIL = "", SUB = "", KEY = null, DEST = "";
   if (!/^(setup|list|login)$/.test(mode)) mode = "";
   if (!/^[A-Za-z0-9]{20,64}$/.test(pid)) pid = "";
 
-  // a chave do QR vem depois do "#": ela nunca é enviada a nenhum servidor.
+  // O que vem depois do "#" nunca é enviado a nenhum servidor: k = chave do aparelho; n=1 → o aparelho mostra um número
+  // para conferir; d=app → o pedido veio do app deste celular e o login volta direto para ele.
   // Guardamos só nesta aba durante o login com o Google e apagamos em seguida.
-  var kFrag = /[#&]k=([A-Za-z0-9_-]{16,64})/.exec(hash);
-  if (pid && kFrag) { ss("mf_k_" + pid, kFrag[1]); ss("mf_m_" + pid, mode); }
-  if (pid) { var ks = ss("mf_k_" + pid); if (ks) { try { KEY = C.unb64u(ks); } catch (e) { KEY = null; } } if (!mode) mode = ss("mf_m_" + pid) || ""; }
-  if (kFrag && !/access_token=/.test(hash)) history.replaceState(null, "", location.pathname + "?p=" + pid + (mode ? "&m=" + mode : ""));
+  var kFrag = /[#&]k=([A-Za-z0-9_-]{16,64})/.exec(hash), back = /access_token=|error/.test(hash);
+  if (pid && kFrag && !back) {
+    ss("mf_k_" + pid, kFrag[1]); ss("mf_m_" + pid, mode);
+    ss("mf_d_" + pid, /[#&]d=app(&|$)/.test(hash) ? "app" : /[#&]n=1(&|$)/.test(hash) ? "num" : "old");
+  }
+  if (pid) {
+    var ks = ss("mf_k_" + pid);
+    if (ks) { try { KEY = C.unb64u(ks); if (KEY.length < 12) KEY = null; } catch (e) { KEY = null; } }
+    DEST = ss("mf_d_" + pid) || "old";
+    if (!mode) mode = ss("mf_m_" + pid) || "";
+  }
+  function clean() { history.replaceState(null, "", location.pathname + (pid ? "?p=" + pid + (mode ? "&m=" + mode : "") : "")); }
+  function forgetPair() { ["mf_k_", "mf_m_", "mf_d_", "mf_v_", "mf_i_"].forEach(function (x) { ss(x + pid, null); }); KEY = null; }
+  if (kFrag && !back) clean();
 
   function listKey() { return "mf_iptv:" + SUB; }
-  function savedList() { try { var o = JSON.parse(ls(listKey()) || "null"); return o && (o.host || o.m3u) ? o : null; } catch (e) { return null; } }
+  // A lista IPTV só fica guardada neste navegador se a pessoa marcar "Lembrar"; fora isso, vale só para esta aba.
+  function readList(f) { try { var o = JSON.parse(f(listKey()) || "null"); return o && (o.host || o.m3u) ? o : null; } catch (e) { return null; } }
+  function savedList() { return readList(ss) || readList(ls); }
+  function keepList(cfg, keep) {
+    ss(listKey(), JSON.stringify(cfg));
+    if (keep) { cfg = JSON.parse(JSON.stringify(cfg)); cfg.keep = Date.now(); ls(listKey(), JSON.stringify(cfg)); } else ls(listKey(), null);
+  }
+  function dropList() { ss(listKey(), null); ls(listKey(), null); }
+  // listas guardadas por versões antigas sem perguntar (ou há mais de 90 dias) saem do navegador; a da conta atual ainda vale nesta aba
+  function tidyLists() {
+    try {
+      for (var i = localStorage.length - 1; i >= 0; i--) {
+        var k = localStorage.key(i), o = null;
+        if (k.indexOf("mf_iptv:") !== 0) continue;
+        try { o = JSON.parse(localStorage.getItem(k)); } catch (e) {}
+        if (o && o.keep && Date.now() - o.keep < 90 * 86400000) continue;
+        if (SUB && k === listKey() && o && !readList(ss)) ss(k, JSON.stringify(o));
+        localStorage.removeItem(k);
+      }
+    } catch (e) {}
+  }
 
   // tenta tirar servidor/usuário/senha de um link M3U (get.php?username=…&password=… ou /playlist/usuário/senha/…)
   function fromM3u(u) {
@@ -234,56 +271,119 @@
     return h.replace(/\/(player_api\.php|get\.php|panel_api\.php|c)\b.*$/i, "").replace(/\/+$/, "");
   }
 
+  var code = q("code"), STOP = '<h1 class="err">QR code vencido</h1><p>Abra de novo pelo QR code que aparece na TV ou pelo app do celular.</p>';
   if (!pid) {
     v.innerHTML = "<h1>Abra pelo QR code</h1><p>Esta página é aberta pelo QR code que aparece na TV (ou pelo botão “Entrar com Google” no app do celular).</p>";
+  } else if (!KEY) {
+    clean(); v.innerHTML = STOP;                    // sem a chave do aparelho nada é entregue
+  } else if (code) {
+    clean(); exchange(code);
   } else if (/access_token=/.test(hash)) {
-    AT = q("access_token", hash); RT = q("refresh_token", hash);
-    history.replaceState(null, "", location.pathname + "?p=" + pid + (mode ? "&m=" + mode : ""));   // tira os tokens do endereço
-    var info = jwt(AT), md = info.user_metadata || {};
-    WHO = md.full_name || md.name || ""; EMAIL = info.email || ""; SUB = info.sub || "";
-    if (!AT || !RT || !SUB) { v.innerHTML = '<h1 class="err">Não deu certo</h1><p>O login não retornou os dados esperados. Gere um QR code novo e tente de novo.</p>'; }
-    else if (!KEY && mode) { v.innerHTML = '<h1 class="err">QR code expirado</h1><p>Abra de novo pelo QR code que aparece na TV ou no app.</p>'; }
-    else start();
+    var AT0 = q("access_token", hash), RT0 = q("refresh_token", hash);
+    clean();                                         // tira os tokens do endereço
+    if (ss("mf_i_" + pid) !== "1") v.innerHTML = STOP; else signedIn(AT0, RT0);
   } else if (/error/.test(hash) || q("error")) {
     v.innerHTML = '<h1 class="err">Login cancelado</h1><p>' + esc(q("error_description", hash) || q("error_description") || "Tente de novo.") + "</p>" +
       '<button class="g" id="go">' + G + "Tentar de novo</button>";
-    document.getElementById("go").onclick = login;
+    clean();
+    document.getElementById("go").onclick = function () { login(); };
   } else {
     v.innerHTML = "<h1>" + (mode === "setup" ? "Vamos começar" : "Entre com sua conta Google") + "</h1><p>" +
       (mode === "login" ? "Seu histórico, a Minha Lista e os perfis ficam salvos na sua conta — em qualquer TV ou celular." : "Depois você informa a sua lista IPTV. Seu histórico, a Minha Lista e os perfis ficam salvos na sua conta.") + "</p>" +
       '<button class="g" id="go">' + G + "Entrar com Google</button>" +
       '<p class="small">O Maik.Flix só recebe seu nome e e-mail do Google. <a href="privacidade.html" style="color:#8a8a94">Privacidade</a></p>';
-    document.getElementById("go").onclick = login;
+    document.getElementById("go").onclick = function () { login(); };
   }
-  function login() {
-    var back = location.origin + location.pathname + "?p=" + pid + (mode ? "&m=" + mode : "");
-    location.href = SUPABASE_URL + "/auth/v1/authorize?provider=google&redirect_to=" + encodeURIComponent(back);
+
+  // Login com PKCE: o endereço de volta traz só um código, que não serve para nada sem o segredo guardado nesta aba.
+  // "simples" é o jeito antigo (os tokens voltam no endereço), usado só se a troca do código falhar.
+  function login(simples) {
+    var to = location.origin + location.pathname + "?p=" + pid + (mode ? "&m=" + mode : ""),
+      u = SUPABASE_URL + "/auth/v1/authorize?provider=google&redirect_to=" + encodeURIComponent(to);
+    ss("mf_i_" + pid, simples ? "1" : null);
+    if (!simples) {
+      var ver = C.b64u(C.rand(32));
+      ss("mf_v_" + pid, ver);
+      u += "&code_challenge=" + C.b64u(C.sha256(C.utf8(ver))) + "&code_challenge_method=s256";
+    }
+    location.href = u;
+  }
+  function exchange(cd) {
+    var ver = ss("mf_v_" + pid);
+    ss("mf_v_" + pid, null);
+    if (!ver) { v.innerHTML = STOP; return; }
+    v.innerHTML = '<div class="spin"></div><p style="margin-top:18px">Confirmando sua conta…</p>';
+    fetch(SUPABASE_URL + "/auth/v1/token?grant_type=pkce", { method: "POST", cache: "no-store", credentials: "omit", referrerPolicy: "no-referrer",
+      headers: { "apikey": SUPABASE_ANON_KEY, "Content-Type": "application/json" }, body: JSON.stringify({ auth_code: cd, code_verifier: ver })
+    }).then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); }).then(function (j) { signedIn(j && j.access_token, j && j.refresh_token); }).catch(function (e) {
+      v.innerHTML = '<h1 class="err">Não deu certo</h1><p>Não consegui confirmar o login (' + esc(e.message) + ').</p><button class="g" id="go">' + G + "Tentar de novo</button>";
+      document.getElementById("go").onclick = function () { login(true); };
+    });
+  }
+  function signedIn(at, rt) {
+    AT = at || ""; RT = rt || "";
+    var info = jwt(AT), md = info.user_metadata || {};
+    WHO = md.full_name || md.name || ""; EMAIL = info.email || ""; SUB = info.sub || "";
+    if (!AT || !RT || !SUB) { v.innerHTML = '<h1 class="err">Não deu certo</h1><p>O login não retornou os dados esperados. Gere um QR code novo e tente de novo.</p>'; return; }
+    if (DEST === "app") start(); else gate(start);
+  }
+
+  // Antes de entregar a sessão, a pessoa confirma que o aparelho é dela. Sem isso, um link enviado por outra
+  // pessoa bastaria para ela receber a sua conta.
+  function gate(next) {
+    var num = C.num2(KEY, pid), left = 3, byNum = DEST === "num";
+    v.innerHTML = "<h1>" + (byNum ? "Confirme a sua TV" : "Conectar um aparelho?") + "</h1><p>" +
+      (byNum ? "Digite o número que está aparecendo na tela, ao lado do QR code." : "Uma TV ou um celular quer entrar com a sua conta.") + "</p>" +
+      (byNum ? '<input id="num" class="num" inputmode="numeric" pattern="[0-9]*" maxlength="2" autocomplete="off" aria-label="Número que aparece na tela">' : "") +
+      '<div class="card warn">O aparelho vai usar a conta <b>' + esc(EMAIL || WHO) + "</b> e ver o histórico, a Minha Lista e a lista IPTV que você informar.<br><br>" +
+      "<b>Só continue se foi você quem apontou a câmera para o QR code agora.</b> Se alguém mandou este link para você, toque em Cancelar.</div>" +
+      '<div class="msg" id="msg"></div><button class="red" id="ok">' + (byNum ? "Conectar" : "Sim, o aparelho é meu") + '</button><button class="ghost" id="no">Cancelar</button>';
+    var inp = document.getElementById("num"), msg = document.getElementById("msg");
+    function ok() {
+      if (byNum && inp.value.replace(/\D/g, "") !== num) {
+        left--; inp.value = "";
+        if (left <= 0) { cancel("Número errado", "Por segurança, nada foi conectado. Gere um QR code novo na TV e tente de novo."); return; }
+        msg.textContent = "Número diferente do que está na tela. Confira e tente de novo."; inp.focus(); return;
+      }
+      next();
+    }
+    document.getElementById("ok").onclick = ok;
+    document.getElementById("no").onclick = function () { cancel("Nada foi conectado", "O aparelho não recebeu a sua conta."); };
+    if (inp) { inp.oninput = function () { if (inp.value.replace(/\D/g, "").length === 2) ok(); }; try { inp.focus(); } catch (e) {} }
+  }
+  function cancel(t, d) {
+    // encerra esta sessão no servidor: ela não serve para mais ninguém
+    api("/auth/v1/logout?scope=local", "POST", {}).catch(function () {});
+    RT = ""; forgetPair();
+    v.innerHTML = '<h1 class="err">' + esc(t) + "</h1><p>" + esc(d) + "</p>";
   }
   function hello() { return "Olá" + (WHO ? ", " + esc(WHO.split(" ")[0]) : "") + "!"; }
 
   function start() {
     // migração: versões antigas guardavam a lista na nuvem. Traz para este celular e apaga da nuvem.
     v.innerHTML = '<div class="spin"></div><p style="margin-top:18px">Carregando…</p>';
+    tidyLists();
     api("/rest/v1/user_data?select=data").then(function (rows) {
       var d = rows && rows[0] && rows[0].data, old = d && d.iptv && d.iptv[1];
-      if (old && (old.host || old.m3u) && !savedList()) ls(listKey(), JSON.stringify(old));
+      if (old && (old.host || old.m3u) && !savedList()) ss(listKey(), JSON.stringify(old));
       if (old) return api("/rest/v1/rpc/sync_push", "POST", { patch: { iptv: [Date.now(), null] } }).catch(function () {});
     }).catch(function () {}).then(route);
   }
   function route() {
-    if (mode === "login" || !KEY) { finish(null); return; }
+    if (mode !== "setup" && mode !== "list") { finish(null); return; }
     var s = savedList();
     if (mode === "list") showForm(s); else if (s) showSaved(s); else showForm(null);
   }
   function showSaved(c) {
     var desc = c.host ? "<b>" + esc(c.host.replace(/^https?:\/\//, "")) + "</b><br>usuário <b>" + esc(c.username) + "</b>" : "<b>Link M3U</b><br>" + esc(String(c.m3u).slice(0, 48)) + "…";
-    v.innerHTML = "<h1>" + hello() + "</h1><p>Sua lista IPTV está salva neste celular.</p>" +
+    v.innerHTML = "<h1>" + hello() + "</h1><p>" + (readList(ls) ? "Sua lista IPTV está salva neste celular." : "Use a lista IPTV que você informou antes?") + "</p>" +
       '<div class="card sum">' + desc + "</div>" +
       '<button class="red" id="use">Continuar com esta lista</button><button class="ghost" id="edit">Alterar a lista</button>' +
       '<button class="link" id="forget">Esquecer a lista deste celular</button><div class="msg" id="msg"></div>';
     document.getElementById("use").onclick = function () { finish(c); };
+    if (!readList(ls)) document.getElementById("forget").textContent = "Não usar essa lista";
     document.getElementById("edit").onclick = function () { showForm(c); };
-    document.getElementById("forget").onclick = function () { ls(listKey(), null); showForm(null); };
+    document.getElementById("forget").onclick = function () { dropList(); showForm(null); };
   }
   function showForm(c) {
     c = c || {};
@@ -295,8 +395,11 @@
       '<label for="pass">Senha</label><div class="pw"><input id="pass" type="password" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false" maxlength="300"><button type="button" id="see">Mostrar</button></div></div>' +
       '<div id="fm"><label for="m3u">Link M3U</label><input id="m3u" inputmode="url" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false" maxlength="2000" placeholder="http://servidor.com/get.php?username=…">' +
       '<div class="hint">Se o link tiver usuário e senha, o Maik.Flix usa o modo completo (mais rápido e com guia de programação).</div></div></div>' +
+      '<label class="chk"><input type="checkbox" id="keep"><span>Lembrar esta lista neste celular<small>Não marque em celular emprestado</small></span></label>' +
       '<button class="red" id="save">Salvar e conectar</button><div class="msg" id="msg"></div>' +
-      '<div class="lock">&#128274; Seus dados de IPTV ficam só neste celular e nos seus aparelhos. Eles vão para a TV criptografados e não são guardados na nuvem.</div>';
+      '<div class="lock">&#128274; Seus dados de IPTV vão para o aparelho criptografados e não são guardados na nuvem.</div>' +
+      '<div class="hint">Se o endereço da lista começa com http:// (sem o “s”), o usuário e a senha passam sem criptografia pela internet: evite Wi-Fi público.</div>';
+    document.getElementById("keep").checked = !!readList(ls);
     // valores entram por .value (nunca como HTML)
     document.getElementById("host").value = c.host || ""; document.getElementById("user").value = c.username || "";
     document.getElementById("pass").value = c.password || ""; document.getElementById("m3u").value = c.m3u || "";
@@ -318,28 +421,35 @@
         var x = fromM3u(m);
         cfg = x ? { host: x.host, username: x.username, password: x.password, m3u: m } : { m3u: m };
       }
-      ls(listKey(), JSON.stringify(cfg));
+      keepList(cfg, document.getElementById("keep").checked);
       finish(cfg);
     };
   }
   function finish(list) {
+    if (!KEY || !RT) { v.innerHTML = STOP; return; }
+    var pay = { v: 1, rt: RT };
+    if (list) pay.iptv = list.host ? { host: list.host, username: list.username, password: list.password } : { m3u: list.m3u };
+    var box = C.seal(KEY, JSON.stringify(pay));          // só o aparelho que mostrou o QR (ou o app deste celular) consegue abrir
+    if (DEST === "app") { toApp(box); return; }
     v.innerHTML = '<div class="spin"></div><p style="margin-top:18px">Conectando o Maik.Flix…</p>';
-    var payload;
-    if (KEY) {
-      var pay = { v: 1, rt: RT };
-      if (list) pay.iptv = list.host ? { host: list.host, username: list.username, password: list.password } : { m3u: list.m3u };
-      payload = C.seal(KEY, JSON.stringify(pay));       // só a TV/app que mostrou o QR consegue abrir
-    } else {
-      payload = RT;                                      // compatibilidade com versões antigas
-    }
-    api("/rest/v1/rpc/pair_put", "POST", { pid: pid, token: payload }).then(function () {
-      ss("mf_k_" + pid, null); ss("mf_m_" + pid, null); RT = ""; AT = "";
+    api("/rest/v1/rpc/pair_put", "POST", { pid: pid, token: box }).then(function () {
+      forgetPair(); RT = ""; AT = "";
       v.innerHTML = '<div class="ok">' + CHECK + "</div><h1>Pronto" + (WHO ? ", " + esc(WHO.split(" ")[0]) : "") + "!</h1>" +
         "<p>Pode voltar para o Maik.Flix — ele conecta sozinho em alguns segundos.</p>" +
         (EMAIL ? '<p class="small">Conta: ' + esc(EMAIL) + "</p>" : "");
     }).catch(function (e) {
       v.innerHTML = '<h1 class="err">Não deu certo</h1><p>Não consegui avisar o app (' + esc(e.message) + "). Gere um QR code novo e tente de novo.</p>";
     });
+  }
+  // pedido feito pelo app deste celular: o login volta direto para ele, sem passar pelo servidor
+  function toApp(box) {
+    forgetPair(); RT = ""; AT = "";
+    v.innerHTML = '<div class="ok">' + CHECK + "</div><h1>Pronto" + (WHO ? ", " + esc(WHO.split(" ")[0]) : "") + "!</h1>" +
+      '<p>Falta só um toque para o app entrar com a sua conta.</p><button class="red" id="app">Voltar para o Maik.Flix</button>' +
+      (EMAIL ? '<p class="small">Conta: ' + esc(EMAIL) + "</p>" : "");
+    document.getElementById("app").onclick = function () {
+      location.href = "intent://login?b=" + box + "#Intent;scheme=maikflix;package=com.filipe.maikflix;end";
+    };
   }
 })();
 </script>
