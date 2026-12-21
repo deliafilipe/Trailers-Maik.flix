@@ -797,28 +797,25 @@ body.ptr .navi:hover, body.ptr .btn:hover, body.ptr .key:hover, body.ptr .pill:h
 /* número do filme na saga (aba Coleções) */
 .card .ord { position: absolute; left: 10px; bottom: 14px; min-width: 36px; height: 36px; padding: 0 8px; border-radius: 18px; background: rgba(8,8,12,.78); color: #fff; font-weight: 800; font-size: 19px; line-height: 36px; text-align: center; box-shadow: 0 2px 8px rgba(0,0,0,.5); z-index: 2; }
 
-/* ---------- card de apoio (Pix) — aparece ~10 s no início de filme/episódio ---------- */
-#donate { position: absolute; left: 76px; top: 64px; width: 660px; height: 236px; padding: 22px; border-radius: 28px; display: none;
-  background: rgba(14,14,20,.9); border: 1px solid rgba(255,255,255,.09); box-shadow: 0 18px 48px rgba(0,0,0,.55); overflow: hidden;
-  opacity: 0; -webkit-transform: translateX(-36px); transform: translateX(-36px);
+/* ---------- card de apoio (Pix) — vertical, ~10 s no início de filme/episódio ---------- */
+#donate { position: absolute; left: 76px; top: 64px; width: 252px; height: 438px; padding: 22px 21px 0; border-radius: 22px; display: none; text-align: center; overflow: hidden;
+  background: #120a0d;
+  background: -webkit-radial-gradient(50% 0%, circle, rgba(229,20,20,.55) 0%, rgba(229,20,20,0) 62%), -webkit-linear-gradient(top, #1c0b10 0%, #0d0a0e 70%, #0a090c 100%);
+  background: radial-gradient(circle at 50% 0%, rgba(229,20,20,.55) 0%, rgba(229,20,20,0) 62%), linear-gradient(to bottom, #1c0b10 0%, #0d0a0e 70%, #0a090c 100%);
+  border: 1px solid rgba(255,255,255,.1); box-shadow: 0 18px 46px rgba(0,0,0,.6);
+  opacity: 0; -webkit-transform: translateX(-30px); transform: translateX(-30px);
   -webkit-transition: opacity .45s, top .35s, -webkit-transform .45s; transition: opacity .45s, top .35s, transform .45s; }
 #donate.on { display: block; }
 #donate.in { opacity: 1; -webkit-transform: translateX(0); transform: translateX(0); }
 #osd:not(.hide) ~ #donate { top: 222px; }
-#dnQr { position: absolute; left: 22px; top: 22px; width: 192px; height: 192px; padding: 12px; border-radius: 18px; background: #fff; }
-#dnQr svg { display: block; width: 168px; height: 168px; }
-.dnTxt { position: absolute; left: 240px; top: 24px; right: 26px; }
-.dnKick { height: 28px; line-height: 28px; font-size: 17px; font-weight: 700; letter-spacing: 3px; text-transform: uppercase; color: #ff4d4d; white-space: nowrap; }
-.dnDot { display: inline-block; vertical-align: middle; width: 10px; height: 10px; border-radius: 5px; background: #e51414; margin: -3px 10px 0 0;
-  -webkit-animation: dnPulse 1.6s ease-in-out infinite; animation: dnPulse 1.6s ease-in-out infinite; }
-@-webkit-keyframes dnPulse { 0%, 100% { opacity: 1; } 50% { opacity: .25; } }
-@keyframes dnPulse { 0%, 100% { opacity: 1; } 50% { opacity: .25; } }
-#dnTitle { margin-top: 10px; font-size: 32px; font-weight: 800; letter-spacing: -.5px; line-height: 1.15; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-#dnText { margin-top: 10px; height: 60px; font-size: 21px; line-height: 30px; color: #c9c9d2; overflow: hidden; }
-.dnFoot { margin-top: 14px; height: 32px; line-height: 32px; white-space: nowrap; }
-.dnPix { display: inline-block; vertical-align: top; height: 32px; line-height: 32px; padding: 0 12px; border-radius: 8px; background: #32bcad; color: #fff;
-  font-size: 17px; font-weight: 800; letter-spacing: 1.5px; text-transform: uppercase; margin-right: 12px; }
-#dnHint { font-size: 19px; color: #9a9aa6; }
+.dnHead { height: 40px; line-height: 40px; white-space: nowrap; }
+.dnPaw { display: inline-block; vertical-align: middle; height: 30px; width: auto; margin: -4px 9px 0 0; }
+.dnBrand { display: inline-block; vertical-align: middle; font-size: 27px; font-weight: 900; letter-spacing: -.5px; color: #fff; }
+.dnBrand b { font-weight: 900; color: #e51414; }
+#dnQr { width: 210px; height: 210px; margin: 16px 0 0; padding: 11px; border-radius: 12px; background: #fff; }
+#dnQr svg { display: block; width: 188px; height: 188px; }
+#dnTitle { margin-top: 22px; font-size: 21px; font-weight: 800; letter-spacing: 3.5px; line-height: 30px; text-transform: uppercase; color: #fff; }
+#dnText { margin-top: 10px; height: 30px; line-height: 30px; font-size: 14px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; color: #32bcad; white-space: nowrap; }
 .dnBar { position: absolute; left: 0; right: 0; bottom: 0; height: 5px; background: rgba(255,255,255,.08); }
 #dnFill { width: 100%; height: 5px; background: #e51414; -webkit-transform-origin: 0 0; transform-origin: 0 0; }
 #donate.run #dnFill { -webkit-animation: dnCount 10s linear forwards; animation: dnCount 10s linear forwards; }

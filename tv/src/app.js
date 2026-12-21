@@ -2844,11 +2844,10 @@
   function donateShow() {
     var d = donateCfg(), box = $("donate");
     if (!d || P.mode !== "vod" || screen !== "player" || P.nuShown || P.ppShown) return;
-    if (!DN.qr) DN.qr = FlixQR.svg(d.url || pixCode(d.pix, d.name, d.city), 168, "#0b0b0f", "#ffffff");
+    if (!DN.qr) DN.qr = FlixQR.svg(d.url || pixCode(d.pix, d.name, d.city), 188, "#0b0b0f", "#ffffff");
     $("dnQr").innerHTML = DN.qr;
-    $("dnTitle").textContent = d.title || "Curtindo o Maik.Flix?";
-    $("dnText").textContent = d.text || "Faça um Pix de qualquer valor e ajude a manter o app no ar.";
-    $("dnHint").textContent = d.hint || "Aponte a câmera do celular";
+    $("dnTitle").innerHTML = esc(d.title || "Apoie o projeto").replace(" o ", " o<br>");
+    $("dnText").textContent = d.text || "Pix · qualquer valor";
     box.className = "on";
     void box.offsetWidth;                                  // reinicia a transição e a barra
     box.className = "on in run";
