@@ -1,12 +1,12 @@
 {
-  "updated": "2026-12-21T22:40:15Z",
+  "updated": "2026-12-21T23:11:32Z",
   "apk": {
-    "versionCode": 29,
-    "versionName": "1.0.29",
-    "url": "https://github.com/deliafilipe/Trailers-Maik.flix/releases/download/apk-29/MaikFlix.apk",
-    "sha256": "346fe449fb4b34249ab04a3f89c61ac2750006376c255bb58c60fb10b3b6b82b",
+    "versionCode": 30,
+    "versionName": "1.0.30",
+    "url": "https://github.com/deliafilipe/Trailers-Maik.flix/releases/download/apk-30/MaikFlix-1.0.30.apk",
+    "sha256": "38f98cb996751ba1129ce6263cc9da5f8c8d31e2d28ed77273b7ba4f6d3bb9f9",
     "chave": 1,
-    "notes": "Celular: abertura animada, card de Pix novo e anúncio Maik Ads (a cada 20 min)"
+    "notes": "Celular: aviso de atualização sempre baixa a versão mais nova"
   },
   "tv": {
     "version": "1.24.0",
