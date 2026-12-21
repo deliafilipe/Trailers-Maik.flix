@@ -2765,7 +2765,7 @@
   function playLive(it, from, list) {
     if (screen !== "player") P.from = from || screen;
     saveProg(); clearInterval(P.saveT);
-    P.mode = "live"; P.it = it; P.url = it.url; P.ep = null; P.seekT = null; donateHide();
+    P.mode = "live"; P.it = it; P.url = it.url; P.ep = null; P.seekT = null;
     if (list && list.indexOf(it) >= 0) P.zap = list;
     else if (P.zap.indexOf(it) < 0) P.zap = memItems("live", it.cat) || [it];
     $("player").classList.add("live"); P.oz = "bar";
@@ -2774,7 +2774,7 @@
     $("osdSub").textContent = it.group || "";
     $("osdEpg").innerHTML = "";
     liveHelp();
-    show("player"); startVideo(it.url); showOsd();
+    show("player"); startVideo(it.url); showOsd(); donateArm();
     loadEpg(it, renderOsdEpg);
     RECENT_LIVE = [snap(it)].concat(RECENT_LIVE.filter(function (s) { return unsnapKey(s) !== it.key; })).slice(0, 15);
     pstore("recentLive2", RECENT_LIVE); pagesDirty = true;
@@ -2830,20 +2830,23 @@
     if (!d || !(d.pix || d.url) || PROF.kids || (STORE && !d.store)) return null;   // loja LG: só com donate.store:true
     return d;
   }
-  function donateArm() {                                   // chamado ao abrir um filme/episódio
+  function donateArm() {                                   // ao abrir filme/episódio ou canal ao vivo
+    var live = P.mode === "live", box = $("donate");
+    if (live && DN.live && box && box.className.indexOf("in") >= 0) return;   // trocando de canal com o card na tela: deixa terminar
     donateHide();
     var d = donateCfg();
-    DN.armed = !!d && !(DN.last[P.url] && Date.now() - DN.last[P.url] < 30 * 60000); // mesmo título reaberto em 30 min: não repete
-    DN.url = P.url;
+    DN.live = live; DN.key = live ? "live" : P.url; DN.url = P.url;   // ao vivo: no máximo 1 vez a cada 30 min, troque de canal à vontade
+    DN.armed = !!d && !(DN.last[DN.key] && Date.now() - DN.last[DN.key] < 30 * 60000);
   }
-  function donatePlaying() {                               // primeiro "playing" do título: espera o OSD sumir e mostra
-    if (!DN.armed || P.mode !== "vod" || DN.url !== P.url) return;
-    DN.armed = false; DN.last[P.url] = Date.now();
+  function donatePlaying() {                               // primeiro "playing" do título/canal: espera um pouco e mostra
+    if (!DN.armed || (P.mode !== "vod" && P.mode !== "live") || DN.url !== P.url) return;
+    DN.armed = false;
     clearTimeout(DN.t1); DN.t1 = setTimeout(donateShow, 2500);
   }
   function donateShow() {
     var d = donateCfg(), box = $("donate");
-    if (!d || P.mode !== "vod" || screen !== "player" || P.nuShown || P.ppShown) return;
+    if (!d || (P.mode !== "vod" && P.mode !== "live") || screen !== "player" || P.nuShown || P.ppShown || P.cl) return;
+    DN.last[DN.key] = Date.now();
     if (!DN.qr) DN.qr = FlixQR.svg(d.url || pixCode(d.pix, d.name, d.city), 188, "#0b0b0f", "#ffffff");
     $("dnQr").innerHTML = DN.qr;
     $("dnTitle").innerHTML = esc(d.title || "Apoie o projeto").replace(" o ", " o<br>");
@@ -3038,7 +3041,7 @@
         break;
       }
     }
-    P.cl = true; renderChanList();
+    P.cl = true; renderChanList(); donateHide();
     $("chanList").className = "show"; $("osd").className = "hide";
   }
   function closeChanList() { P.cl = false; $("chanList").className = ""; }

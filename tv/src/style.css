@@ -808,6 +808,7 @@ body.ptr .navi:hover, body.ptr .btn:hover, body.ptr .key:hover, body.ptr .pill:h
 #donate.on { display: block; }
 #donate.in { opacity: 1; -webkit-transform: translateX(0); transform: translateX(0); }
 #osd:not(.hide) ~ #donate { top: 222px; }
+#player.live #osd:not(.hide) ~ #donate { top: 64px; }        /* ao vivo não há botões no canto */
 .dnHead { height: 40px; line-height: 40px; white-space: nowrap; }
 .dnPaw { display: inline-block; vertical-align: middle; height: 30px; width: auto; margin: -4px 9px 0 0; }
 .dnBrand { display: inline-block; vertical-align: middle; font-size: 27px; font-weight: 900; letter-spacing: -.5px; color: #fff; }
