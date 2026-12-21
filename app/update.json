@@ -1,11 +1,11 @@
 {
-  "updated": "2026-12-21T17:18:47Z",
+  "updated": "2026-12-21T19:27:35Z",
   "apk": {
-    "versionCode": 26,
-    "versionName": "1.0.26",
-    "url": "https://github.com/deliafilipe/Trailers-Maik.flix/releases/download/apk-26/MaikFlix.apk",
-    "sha256": "4991ecf4fc36c91893b2dd06548d62f8f147de45f59a6a28195228be9ddc8dcc",
-    "notes": "Celular: tela de apoio na TV sem o app em 4K (ocupa a tela toda em TVs 4K)"
+    "versionCode": 27,
+    "versionName": "1.0.27",
+    "url": "https://github.com/deliafilipe/Trailers-Maik.flix/releases/download/apk-27/MaikFlix.apk",
+    "sha256": "1d7f29b4bced4b22befcdad46b82bdf3d8ceb97b15e3bf4a61f2dc48f12b34a0",
+    "notes": "Celular: card de apoio no formato pílula (anel de tempo, fonte Inter, botão Copiar Pix com ícone)"
   },
   "tv": {
     "version": "1.22.6",
