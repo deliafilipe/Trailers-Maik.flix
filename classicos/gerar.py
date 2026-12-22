@@ -53,6 +53,49 @@ Elephants Dream (2006) 1080p24.webm|1080|Elephants Dream|Elephants Dream|2006|11
 Caminandes, Gran Dillama - Blender Foundation.webm|1080|Caminandes: Gran Dillama|Caminandes: Gran Dillama|2013|2|L|A lhama Koro quer a comida do outro lado da cerca elétrica.
 Caminandes- Llama Drama - Short Movie.ogv|1080|Caminandes: Llama Drama|Caminandes: Llama Drama|2013|2|L|A lhama Koro só queria atravessar a estrada.
 """.strip().split("\n")]
+# cartazes de época (domínio público) e cartazes oficiais da Blender (CC BY), por título original: arquivo no Commons | largura
+CARTAZ = dict((a, (b, int(c))) for a, b, c in (x.split("|") for x in """
+The General|The general movie poster.jpg|662
+Steamboat Bill, Jr.|Steamboat bill poster.jpg|720
+Sherlock Jr.|Sherlock jr poster.jpg|1000
+Our Hospitality|Our Hospitality (1923) Poster.jpg|606
+Seven Chances|Seven Chances (poster, 1925).jpg|1121
+Three Ages|3 Ages (1923) Poster.jpg|666
+Cops|Cops 1922 poster.jpg|803
+The Kid|The Kid (1921) poster.jpg|1991
+The Gold Rush|Gold rush poster.jpg|3112
+The Immigrant|CC The Immigrant 1917.JPG|600
+Easy Street|CC Easy Street 1917.JPG|800
+The Rink|The Rink (poster).jpg|1000
+The Pawnshop|'The Pawnshop'.jpg|535
+One A.M.|One A.M. poster.jpg|800
+The Vagabond|The Vagabond (1916).jpg|665
+The Cure|Cure 1917 Poster.jpg|800
+The Adventurer|The Adventurer (film).jpg|1047
+Safety Last!|Safety last poster.jpg|620
+The Mark of Zorro|FairbanksMarkofZorro.jpg|1208
+The Thief of Bagdad|Fairbanks Thief of Bagdad 1924 Miner Co Poster.jpg|857
+The Phantom of the Opera|Phantom of the opera 1925 poster.jpg|753
+The Hunchback of Notre Dame|The Hunchback of Notre Dame (theatrical poster, 1923).jpg|564
+Dr. Jekyll and Mr. Hyde|Dr Jekyll and Mr Hyde 1920 poster.jpg|515
+The Lost World|The Lost World (1925) - film poster (cropped).jpg|1825
+Sunrise|Sunrise (Fox, 1927) Window Card.jpg|1852
+The Great Train Robbery|The Great Train Robbery, Edwin S. Porter, Edison Films, 1903 Poster.jpg|325
+Gertie the Dinosaur|Gertie the Dinosaur poster.jpg|1072
+Big Buck Bunny|Big buck bunny poster big.jpg|1500
+Sintel|Sintel poster.jpg|905
+Spring|Spring2019AlphaPosterBlender.jpg|2267
+Sprite Fright|Sprite Fright-movie poster.jpg|4525
+Charge|Charge-movie poster.jpg|4525
+Elephants Dream|ElephantsDreamPoster.jpg|4242
+""".strip().split("\n")))
+DESTAQUE = ["The Phantom of the Opera", "Sintel", "The Mark of Zorro", "The Kid", "Sprite Fright", "The Thief of Bagdad", "The Gold Rush"]
+def cam(arq):
+    n = arq.replace(" ", "_"); h = hashlib.md5(n.encode()).hexdigest(); return h[0] + "/" + h[:2] + "/", U.quote(n, safe="()!*,._-'")
+def cartaz(orig):
+    if orig not in CARTAZ: return None
+    arq, larg = CARTAZ[orig]; d, q = cam(arq)
+    return f"{B}thumb/{d}{q}/500px-{q}" if larg > 500 else B + d + q
 G = {"K": K, "C": C, "F": F, "N": N, "L": L}; itens = []
 for arq, alt, pt, orig, ano, mn, g, sin in T:
     n = arq.replace(" ", "_"); h = hashlib.md5(n.encode()).hexdigest(); p = h[0] + "/" + h[:2] + "/"; q = U.quote(n, safe="()!*,._-'"); alt = int(alt)
@@ -62,7 +105,8 @@ for arq, alt, pt, orig, ano, mn, g, sin in T:
     assert livre or int(ano) <= 1930, arq
     itens.append({"id": h[:10], "titulo": pt, "original": orig, "ano": int(ano), "min": int(mn), "grupo": G[g], "sinopse": sin, "mudo": not livre,
         "licenca": "CC BY · Blender Foundation | studio.blender.org" if livre else "Domínio público", "pagina": "https://commons.wikimedia.org/wiki/File:" + q,
-        "img": f"{B}thumb/{p}{q}/{330 if alt < 480 else 500}px--{q}.jpg", "hd": tr(720) if alt >= 720 else None, "fontes": fontes})
+        "cartaz": cartaz(orig), "destaque": orig in DESTAQUE, "img": f"{B}thumb/{p}{q}/{330 if alt < 480 else 500}px--{q}.jpg", "hd": tr(720) if alt >= 720 else None, "fontes": fontes})
 assert len({i["id"] for i in itens}) == len(itens)
 json.dump({"versao": 1, "grupos": [K, C, F, N, L], "itens": itens}, open(A + "/catalogo.json", "w", encoding="utf-8"), ensure_ascii=False, indent=1)
-print(len(itens), "títulos")
+assert set(CARTAZ) <= {i["original"] for i in itens} and set(DESTAQUE) <= set(CARTAZ)
+print(len(itens), "títulos,", sum(1 for i in itens if i["cartaz"]), "cartazes")
