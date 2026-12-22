@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0b0b0f">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-ImMCWmcz4br0sjI8iAaNpl1xxeTd4qzw0Y5xXtyeBx0='; style-src 'unsafe-inline'; img-src data:; connect-src https://titaxncpdzztpewuoacl.supabase.co; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-il7Oux0Ld1M/4RNbREoU1nFC9N7tPn/cdqfl3wqrXqo='; style-src 'unsafe-inline'; img-src data:; connect-src https://titaxncpdzztpewuoacl.supabase.co; base-uri 'none'; form-action 'none'">
 <title>Maik.Flix — Entrar</title>
 <style>
   * { box-sizing: border-box; }
@@ -213,12 +213,12 @@
   if (!/^[A-Za-z0-9]{20,64}$/.test(pid)) pid = "";
 
   // O que vem depois do "#" nunca é enviado a nenhum servidor: k = chave do aparelho; n=1 → o aparelho mostra um número
-  // para conferir; d=app → o pedido veio do app deste celular e o login volta direto para ele.
+  // para conferir; d=app (Maik.Flix) ou d=loja (Maik Player) → o pedido veio do app deste celular e o login volta direto para ele.
   // Guardamos só nesta aba durante o login com o Google e apagamos em seguida.
   var kFrag = /[#&]k=([A-Za-z0-9_-]{16,64})/.exec(hash), back = /access_token=|error/.test(hash);
   if (pid && kFrag && !back) {
     ss("mf_k_" + pid, kFrag[1]); ss("mf_m_" + pid, mode);
-    ss("mf_d_" + pid, /[#&]d=app(&|$)/.test(hash) ? "app" : /[#&]n=1(&|$)/.test(hash) ? "num" : "old");
+    ss("mf_d_" + pid, /[#&]d=app(&|$)/.test(hash) ? "app" : /[#&]d=loja(&|$)/.test(hash) ? "loja" : /[#&]n=1(&|$)/.test(hash) ? "num" : "old");
   }
   if (pid) {
     var ks = ss("mf_k_" + pid);
@@ -325,7 +325,7 @@
     var info = jwt(AT), md = info.user_metadata || {};
     WHO = md.full_name || md.name || ""; EMAIL = info.email || ""; SUB = info.sub || "";
     if (!AT || !RT || !SUB) { v.innerHTML = '<h1 class="err">Não deu certo</h1><p>O login não retornou os dados esperados. Gere um QR code novo e tente de novo.</p>'; return; }
-    if (DEST === "app") start(); else gate(start);
+    if (DEST === "app" || DEST === "loja") start(); else gate(start);
   }
 
   // Antes de entregar a sessão, a pessoa confirma que o aparelho é dela. Sem isso, um link enviado por outra
@@ -430,7 +430,7 @@
     var pay = { v: 1, rt: RT };
     if (list) pay.iptv = list.host ? { host: list.host, username: list.username, password: list.password } : { m3u: list.m3u };
     var box = C.seal(KEY, JSON.stringify(pay));          // só o aparelho que mostrou o QR (ou o app deste celular) consegue abrir
-    if (DEST === "app") { toApp(box); return; }
+    if (DEST === "app" || DEST === "loja") { toApp(box); return; }
     v.innerHTML = '<div class="spin"></div><p style="margin-top:18px">Conectando o Maik.Flix…</p>';
     api("/rest/v1/rpc/pair_put", "POST", { pid: pid, token: box }).then(function () {
       forgetPair(); RT = ""; AT = "";
@@ -443,12 +443,12 @@
   }
   // pedido feito pelo app deste celular: o login volta direto para ele, sem passar pelo servidor
   function toApp(box) {
-    forgetPair(); RT = ""; AT = "";
+    var DEST0 = DEST; forgetPair(); RT = ""; AT = "";
     v.innerHTML = '<div class="ok">' + CHECK + "</div><h1>Pronto" + (WHO ? ", " + esc(WHO.split(" ")[0]) : "") + "!</h1>" +
-      '<p>Falta só um toque para o app entrar com a sua conta.</p><button class="red" id="app">Voltar para o Maik.Flix</button>' +
+      '<p>Falta só um toque para o app entrar com a sua conta.</p><button class="red" id="app">Voltar para o ' + (DEST0 === "loja" ? "Maik Player" : "Maik.Flix") + '</button>' +
       (EMAIL ? '<p class="small">Conta: ' + esc(EMAIL) + "</p>" : "");
     document.getElementById("app").onclick = function () {
-      location.href = "intent://login?b=" + box + "#Intent;scheme=maikflix;package=com.filipe.maikflix;end";
+      location.href = "intent://login?b=" + box + (DEST0 === "loja" ? "#Intent;scheme=maikplayer;package=com.filipe.maikplayer;end" : "#Intent;scheme=maikflix;package=com.filipe.maikflix;end");
     };
   }
 })();
