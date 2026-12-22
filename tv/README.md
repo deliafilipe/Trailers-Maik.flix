@@ -1,4 +1,4 @@
-# Maik.Flix para TVs (LG webOS e Samsung Tizen)
+# Maik Player para TVs (LG webOS e Samsung Tizen)
 
 Um único código (`src/`) gera as duas versões.
 

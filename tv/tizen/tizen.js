@@ -1,5 +1,5 @@
 /* =========================================================
-   Maik.Flix — camada Samsung Tizen
+   Maik Player — camada Samsung Tizen
    - teclas do controle (mídia, coloridas, números)
    - tela sempre em 1920×1080
    - protetor de tela desligado enquanto o vídeo toca

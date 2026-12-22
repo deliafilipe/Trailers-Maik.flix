@@ -1,10 +1,10 @@
 {
   "id": "com.filipe.flixtv",
-  "version": "1.24.2",
+  "version": "1.25.0",
   "vendor": "Maik",
   "type": "web",
   "main": "index.html",
-  "title": "Maik.Flix",
+  "title": "Maik Player",
   "icon": "icon.png",
   "largeIcon": "largeIcon.png",
   "bgColor": "#0b0b10",

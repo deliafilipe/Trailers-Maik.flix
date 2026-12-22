@@ -54,7 +54,7 @@ jobs:
         run: |
           V=${{ steps.ver.outputs.v }}
           { cat tv/NOTAS.md; echo; echo 'SHA-256:'; echo '```'; cat out/SHA256SUMS.txt; echo '```'; } > notas.md
-          gh release create "tv-$V" --target "$GITHUB_SHA" --title "Maik.Flix TV $V" --notes-file notas.md \
+          gh release create "tv-$V" --target "$GITHUB_SHA" --title "Maik Player TV $V" --notes-file notas.md \
             out/*.ipk out/*.wgt out/*_projeto.zip out/SHA256SUMS.txt
 
       - name: Guardar pacotes desta execução

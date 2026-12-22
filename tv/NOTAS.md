@@ -1,3 +1,1 @@
-TVs LG (webOS) e Samsung (Tizen).
-
-- Card de Pix e Maik Ads 30% menor, com QR code mais simples de ler
+Novo nome: Maik.Flix agora é Maik Player. Logo, ícone e abertura novos. A sua lista, a conta e o histórico continuam iguais.

@@ -1,5 +1,5 @@
 /* =========================================================
-   Maik.Flix — visual 2026 (1920x1080, webOS)
+   Maik Player — visual 2026 (1920x1080, webOS)
    Destaque de tela inteira, menu em pílula translúcida, metadados em
    "chips", cantos mais arredondados. Sem variáveis CSS / gap /
    backdrop-filter (desfoque pesa na GPU da TV) para rodar leve em
@@ -799,7 +799,7 @@ body.ptr .navi:hover, body.ptr .btn:hover, body.ptr .key:hover, body.ptr .pill:h
 .card .ord { position: absolute; left: 10px; bottom: 14px; min-width: 36px; height: 36px; padding: 0 8px; border-radius: 18px; background: rgba(8,8,12,.78); color: #fff; font-weight: 800; font-size: 19px; line-height: 36px; text-align: center; box-shadow: 0 2px 8px rgba(0,0,0,.5); z-index: 2; }
 
 /* ---------- abertura animada (só ao ligar o app) ---------- */
-#intro { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; z-index: 9000; display: none; background: #0b0b0f; }
+#intro { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; z-index: 9000; display: none; background: #000; }
 #intro.on { display: block; }
 #intro video { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; }
 #intro.out { opacity: 0; -webkit-transition: opacity .4s; transition: opacity .4s; }

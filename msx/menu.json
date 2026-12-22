@@ -1,12 +1,12 @@
 {
-  "headline": "Maik.Flix",
+  "headline": "Maik Player",
   "menu": [
     {
       "icon": "movie",
-      "label": "Maik.Flix",
+      "label": "Maik Player",
       "data": {
         "type": "pages",
-        "headline": "Maik.Flix",
+        "headline": "Maik Player",
         "pages": [
           {
             "items": [
@@ -14,7 +14,7 @@
                 "type": "button",
                 "layout": "2,1,8,3",
                 "icon": "play-arrow",
-                "headline": "Abrir o Maik.Flix",
+                "headline": "Abrir o Maik Player",
                 "text": "Filmes, séries e canais da sua lista IPTV.",
                 "action": "link:https://deliafilipe.github.io/Trailers-Maik.flix/msx/app/index.html"
               },

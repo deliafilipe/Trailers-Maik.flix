@@ -1,4 +1,4 @@
-# Maik.Flix
+# Maik Player
 
 Player de IPTV pessoal com cara de streaming, para TVs LG (webOS), TVs Samsung (Tizen) e celulares.
 

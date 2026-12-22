@@ -243,7 +243,7 @@ input.ip:focus { border-color: var(--red); }
 <div class="sheet" id="sKb"><div class="grip"></div><h3>Digitar na TV</h3>
   <div class="kbrow"><input id="kb" type="text" placeholder="Escreva aqui…" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="send"><button class="btn" id="kbGo">OK</button></div>
   <div class="row" style="margin-top:10px"><button class="btn ghost" id="kbDel" style="flex:1">Apagar letra</button><button class="btn ghost" id="kbClr" style="flex:1">Limpar tudo</button></div>
-  <p class="kbnote">Funciona quando um campo de texto está aberto na TV (busca do YouTube, Netflix, Maik.Flix…).</p>
+  <p class="kbnote">Funciona quando um campo de texto está aberto na TV (busca do YouTube, Netflix, Maik Player…).</p>
 </div>
 <div class="sheet" id="sTv"><div class="grip"></div><h3 id="sTvT">TV</h3><div class="list">
   <button id="tvSwitch">Trocar de TV<span>procurar outra</span></button>
@@ -268,7 +268,7 @@ input.ip:focus { border-color: var(--red); }
   function fake(u, id) {
     var r = null;
     if (/getVolume/.test(u)) r = { volumeStatus: { volume: 14, muteStatus: false } };
-    if (/listLaunchPoints/.test(u)) r = { launchPoints: [{ id: "netflix", title: "Netflix" }, { id: "youtube.leanback.v4", title: "YouTube" }, { id: "com.filipe.flixtv", title: "Maik.Flix" }, { id: "com.webos.app.livetv", title: "TV ao vivo" }, { id: "globoplay", title: "Globoplay" }, { id: "amazon", title: "Prime Video" }] };
+    if (/listLaunchPoints/.test(u)) r = { launchPoints: [{ id: "netflix", title: "Netflix" }, { id: "youtube.leanback.v4", title: "YouTube" }, { id: "com.filipe.flixtv", title: "Maik Player" }, { id: "com.webos.app.livetv", title: "TV ao vivo" }, { id: "globoplay", title: "Globoplay" }, { id: "amazon", title: "Prime Video" }] };
     if (/getForegroundAppInfo/.test(u)) r = { appId: "com.filipe.flixtv" };
     if (/getExternalInputList/.test(u)) r = { devices: [{ id: "HDMI_1", label: "HDMI 1", connected: true }, { id: "HDMI_2", label: "HDMI 2", connected: false }] };
     if (r) setTimeout(function () { App.onMsg(id, { type: "response", id: id, payload: r }); }, 50);

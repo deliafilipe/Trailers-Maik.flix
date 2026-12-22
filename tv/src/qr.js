@@ -1,4 +1,4 @@
-/* Maik.Flix — gerador de QR code (ES5, modo byte, correção M ou L, versões 1–10) */
+/* Maik Player — gerador de QR code (ES5, modo byte, correção M ou L, versões 1–10) */
 (function () {
   "use strict";
   // [blocos grupo1, dados grupo1, blocos grupo2, dados grupo2, ec por bloco]

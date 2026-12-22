@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="referrer" content="strict-origin-when-cross-origin">
-<title>Maik.Flix trailer</title>
+<title>Maik Player trailer</title>
 <link rel="preconnect" href="https://www.youtube.com">
 <link rel="preconnect" href="https://i.ytimg.com">
 <link rel="preconnect" href="https://www.google.com">
@@ -15,13 +15,13 @@
 <body>
 <div id="p"></div>
 <script>
-  // Página auxiliar do Maik.Flix (v2).
+  // Página auxiliar do Maik Player (v2).
   // O YouTube só aceita o player embutido quando ele vem de um site com endereço.
   // Modo "host=1": o app deixa ESTA página carregada o tempo todo e só manda trocar o vídeo
   //   ({flix:"load", v, vol, start}) — muito mais rápido que recarregar o player a cada título.
   // Modo "?v=ID": compatível com versões antigas do app (toca um vídeo direto).
   function param(n) { var m = location.search.match(new RegExp("[?&]" + n + "=([^&]*)")); return m ? decodeURIComponent(m[1]) : ""; }
-  // Só o Maik.Flix usa esta página: o app da TV (aberto do próprio aparelho, sem endereço http) ou o nosso site.
+  // Só o Maik Player usa esta página: o app da TV (aberto do próprio aparelho, sem endereço http) ou o nosso site.
   // Outro site que tente embutir a página fica com a tela preta e não recebe nem manda nada.
   var MINE = "https://deliafilipe.github.io", LOCAL = /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/;
   function allowed(o) { return !/^https?:/i.test(o || "") || o === MINE || LOCAL.test(o); }

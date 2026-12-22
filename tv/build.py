@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Gera os pacotes do Maik.Flix a partir do mesmo código (src/):
+"""Gera os pacotes do Maik Player a partir do mesmo código (src/):
    LG webOS  -> com.filipe.flixtv_<versão>_all.ipk
-   Samsung   -> MaikFlix-Samsung_<versão>/ (projeto Tizen) + .zip + .wgt (sem assinatura)"""
+   Samsung   -> MaikPlayer-Samsung_<versão>/ (projeto Tizen) + .zip + .wgt (sem assinatura)"""
 import json, os, shutil, subprocess, sys, tarfile, io, zipfile, time
 B = os.path.dirname(os.path.abspath(__file__))
 ARGS = [a for a in sys.argv[1:] if not a.startswith("--")]
@@ -85,7 +85,7 @@ if STORE or HD720:
     print("versão", ver, "(LG Content Store)" if STORE else "(1280x720)"); print(" ", ipk); sys.exit(0)
 
 # ---------------- Samsung ----------------
-proj = OUT + "/MaikFlix-Samsung_" + ver
+proj = OUT + "/MaikPlayer-Samsung_" + ver
 shutil.rmtree(proj, ignore_errors=True)
 shutil.copytree(SRC, proj, ignore=shutil.ignore_patterns("appinfo.json", "largeIcon.png"))
 for f in ["tizen.js", "tizen.css", "icon.png", ".project", ".tproject"]: shutil.copy(TZ + "/" + f, proj + "/" + f)
@@ -105,6 +105,6 @@ def zipdir(path, root, skip=()):
                 rel = os.path.relpath(os.path.join(d, f), root)
                 if rel in skip: continue
                 z.write(os.path.join(d, f), rel)
-zipdir(OUT + "/MaikFlix-Samsung_%s_projeto.zip" % ver, proj)
-zipdir(OUT + "/MaikFlix_%s_sem-assinatura.wgt" % ver, proj, skip=(".project", ".tproject"))
+zipdir(OUT + "/MaikPlayer-Samsung_%s_projeto.zip" % ver, proj)
+zipdir(OUT + "/MaikPlayer_%s_sem-assinatura.wgt" % ver, proj, skip=(".project", ".tproject"))
 print("versão", ver); [print(" ", f) for f in sorted(os.listdir(OUT))]

@@ -1,5 +1,5 @@
 /* =========================================================
-   Maik.Flix — player IPTV para LG webOS / Samsung Tizen
+   Maik Player — player IPTV para LG webOS / Samsung Tizen
    ES5 puro (Chromium 38+). Sem dependências.
 
    Arquitetura (pensada para catálogos enormes sem travar a TV):
@@ -114,7 +114,7 @@
      O site roda em https e o IPTV costuma estar em http e sem CORS:
      o navegador bloqueia. Aqui tudo do IPTV passa pela ponte (pasta
      proxy/ do repositório, um Cloudflare Worker), que só atende quem
-     entrou com a conta Google do Maik.Flix e recebeu um tíquete
+     entrou com a conta Google do Maik Player e recebeu um tíquete
      assinado (vale 24 h, fica só na memória). Nas TVs com o app
      instalado (file:// ou app://) nada muda: a conexão continua direta.
      --------------------------------------------------------- */
@@ -281,7 +281,7 @@
   function isBack(k) { return k === KEY.BACK || k === 10009 || k === KEY.ESC || k === KEY.BKSP; }   // 461 = LG, 10009 = Samsung
   function askExit() {
     if (STORE) { exitApp(); return; }
-    dialog("Deseja sair do Maik.Flix?", [{ label: "Sair", act: exitApp }, { label: "Cancelar" }]);
+    dialog("Deseja sair do Maik Player?", [{ label: "Sair", act: exitApp }, { label: "Cancelar" }]);
   }
   function exitApp() {
     if (window.FlixTizenExit && window.FlixTizenExit()) return;                     // Samsung
@@ -1058,7 +1058,7 @@
   }
   // aba Coleções vazia: mostra em que pé está a montagem (e começa se ainda não começou)
   function collMsg() {
-    var st = COLL_ST, ver = UPD.mine ? '<br><span class="hint">Maik.Flix ' + esc(UPD.mine) + "</span>" : "";
+    var st = COLL_ST, ver = UPD.mine ? '<br><span class="hint">Maik Player ' + esc(UPD.mine) + "</span>" : "";
     if (!CAT || !CAT.ts) return 'Montando as suas coleções<br><b>Esperando o catálogo terminar de baixar…</b><br><span class="hint">Elas aparecem aqui assim que a lista estiver completa.</span>' + ver;
     if (!collRunning && st.phase === "") { st.phase = "idx"; setTimeout(function () { computeColl(false); if (!collRunning) st.phase = "done"; }, 0); }
     if (collRunning || st.phase === "idx") {
@@ -2817,7 +2817,7 @@
   function pixCode(key, name, city) {                     // BR Code estático do Pix (sem valor: quem paga escolhe)
     function f(id, v) { v = String(v); return id + (v.length < 10 ? "0" : "") + v.length + v; }
     var p = f("00", "01") + f("01", "11") + f("26", f("00", "BR.GOV.BCB.PIX") + f("01", key)) + f("52", "0000") + f("53", "986") + f("58", "BR") +
-      f("59", dnAscii(name, 25).toUpperCase() || "MAIKFLIX") + f("60", dnAscii(city, 15).toUpperCase() || "BRASIL") + f("62", f("05", "***")) + "6304";
+      f("59", dnAscii(name, 25).toUpperCase() || "MAIKPLAYER") + f("60", dnAscii(city, 15).toUpperCase() || "BRASIL") + f("62", f("05", "***")) + "6304";
     var crc = 0xFFFF, i, j;
     for (i = 0; i < p.length; i++) {
       crc ^= p.charCodeAt(i) << 8;
@@ -4450,7 +4450,7 @@
     var R = retroData0(ym), cur = ym === ymOf(new Date()), title = cap(monthName(ym)) + (cur ? " até agora" : ""), sl = [];
     if (R.s < 60) {
       sl.push({ c: 0, h: '<div class="rtK">SUA RETROSPECTIVA · ' + esc(title.toUpperCase()) + '</div><div class="rtBig sm">Ainda não há nada por aqui</div>' +
-        '<div class="rtTx">A retrospectiva conta o que você assiste a partir desta versão do Maik.Flix. Assista a alguns títulos e volte depois.</div>' });
+        '<div class="rtTx">A retrospectiva conta o que você assiste a partir desta versão do Maik Player. Assista a alguns títulos e volte depois.</div>' });
       return sl;
     }
     sl.push({ c: 3, h: '<img class="rtLogo" src="img/logo.png" alt=""><div class="rtK">SUA RETROSPECTIVA</div><div class="rtBig">' + esc(title) + "</div>" +
@@ -5021,7 +5021,7 @@
         UPD.next = tv;
         if (store("updSeen") === tv.version || screen === "player" || DLG.open || ACU.open) return;
         store("updSeen", tv.version);
-        dialog("Nova versão do Maik.Flix disponível: " + tv.version + " (esta TV está na " + mine + ").", [
+        dialog("Nova versão do Maik Player disponível: " + tv.version + " (esta TV está na " + mine + ").", [
           { label: "Como atualizar", act: function () { showAccount("upd"); } }, { label: "Depois" }]);
       });
     }).then(null, function () {});
@@ -5109,7 +5109,7 @@
           ? '<div class="acTx"><div class="acK">TROCAR LISTA IPTV</div><div class="acT">Use o celular</div>' +
             '<div class="acS">Escaneie, entre com a sua conta Google e informe a lista nova.</div>' +
             '<ol class="acSteps"><li>Aponte a câmera do celular para o QR code</li><li>Toque em <b>Entrar com Google</b></li>' + num + '<li>Salve a lista nova</li></ol>'
-          : '<div class="acTx"><div class="acK">' + (ACU.from === "setup" ? "BEM-VINDO AO MAIK.FLIX" : "MAIK.FLIX NA SUA CONTA") + '</div><div class="acT">' + (ACU.from === "setup" ? "Vamos começar" : "Entre com o Google") + '</div>' +
+          : '<div class="acTx"><div class="acK">' + (ACU.from === "setup" ? "BEM-VINDO AO MAIK PLAYER" : "MAIK PLAYER NA SUA CONTA") + '</div><div class="acT">' + (ACU.from === "setup" ? "Vamos começar" : "Entre com o Google") + '</div>' +
             '<div class="acS">' + (ACU.from === "setup" ? "Entre com sua conta Google e informe a sua lista IPTV pelo celular — sem digitar nada com o controle." : "Seu histórico, a Minha Lista e os perfis ficam salvos na sua conta — em qualquer TV ou celular.") + '</div>' +
             '<ol class="acSteps"><li>Aponte a câmera do celular para o QR code</li><li>Toque em <b>Entrar com Google</b></li>' + num + "<li>" + (ACU.from === "setup" ? "Informe os dados da sua lista IPTV" : "Pronto! Esta TV conecta sozinha") + "</li></ol>") +
         '<div class="acLock">&#128274; Sua lista IPTV vai do celular para esta TV criptografada e não fica guardada na nuvem.</div>' +
@@ -5162,7 +5162,7 @@
           function () { toast("Sem conexão com a conta agora. Tente de novo."); });
       } }, { label: "Cancelar" }]);
     } else if (a === "delete") {
-      dialog("Apagar TODOS os seus dados do Maik.Flix? Histórico, Minha Lista, curtidas, perfis e a própria conta serão excluídos da nuvem. Não dá para desfazer.", [{ label: "Apagar tudo", act: function () {
+      dialog("Apagar TODOS os seus dados do Maik Player? Histórico, Minha Lista, curtidas, perfis e a própria conta serão excluídos da nuvem. Não dá para desfazer.", [{ label: "Apagar tudo", act: function () {
         toast("Apagando…");
         sbReq("POST", "/rest/v1/rpc/delete_my_data", {}, true).then(function () { toast("Seus dados foram apagados."); closeAccount(); acWipe(); },
           function () { toast("Não consegui apagar agora. Tente de novo."); });
@@ -5308,7 +5308,7 @@
   function start() {
     if (!hasXtream() && !hasM3U()) {
       if (acReady()) {
-        loadMsg("Bem-vindo ao Maik.Flix");
+        loadMsg("Bem-vindo ao Maik Player");
         showAccount("setup");
         if (!acTimers && AC.on) { acTimers = true; acStartTimers(); }
         return;

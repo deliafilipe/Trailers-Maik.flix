@@ -1,4 +1,4 @@
-/* Maik.Flix — ponte celular ↔ TV ("Assistir na TV").
+/* Maik Player — ponte celular ↔ TV ("Assistir na TV").
    Os dois aparelhos entram na mesma sala da conta (Supabase Realtime / Broadcast)
    e trocam recadinhos curtos: "quem está aí?", "toque isto", "pausa", "como está?".
    Nada de usuário/senha do IPTV passa por aqui: só o código do título e a posição.

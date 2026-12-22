@@ -1,4 +1,4 @@
-/* Maik.Flix — criptografia leve (ES5, funciona em TVs antigas sem WebCrypto)
+/* Maik Player — criptografia leve (ES5, funciona em TVs antigas sem WebCrypto)
  * SHA-256 + HMAC-SHA256 (RFC 2104) e uma "caixa selada":
  *   chaves derivadas: kEnc = HMAC(k,"mf-enc"), kMac = HMAC(k,"mf-mac")
  *   cifra: fluxo HMAC(kEnc, iv||contador) XOR texto (PRF em modo contador)
