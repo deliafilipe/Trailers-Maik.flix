@@ -1,3 +1,3 @@
 TVs LG (webOS) e Samsung (Tizen).
 
-- Card de Pix e Maik Ads menor (22%), para cobrir menos o filme
+- Card de Pix e Maik Ads 30% menor, com QR code mais simples de ler

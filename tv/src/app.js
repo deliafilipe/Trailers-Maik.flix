@@ -2857,7 +2857,7 @@
   }
   // QR com os pontos suavizados e os 3 cantos retos (os cantos arredondados atrapalham a leitura) + contorno do tempo
   function dnQrSvg(text, color, id) {
-    var M = FlixQR.matrix(text), n = M.length, S = 270, u = S / n, o = (322 - S) / 2, d = "", r, c;
+    var M = FlixQR.matrix(text, true), n = M.length, S = 284, u = S / n, o = (322 - S) / 2, d = "", r, c;
     function on(a, b) { return a >= 0 && b >= 0 && a < n && b < n && M[a][b]; }
     function fin(a, b) { return (a < 7 && b < 7) || (a < 7 && b >= n - 7) || (a >= n - 7 && b < 7); }
     function f(v) { return Math.round(v * 100) / 100; }
@@ -2909,6 +2909,7 @@
     if (ad) {
       $("adQr").innerHTML = dnQrSvg(ad.link, "#10e8a0", "dnR2");
       $("adTitle").textContent = ad.title;
+      $("adText").style.fontSize = Math.max(ad.text.length, ad.strong.length) > 25 ? "22px" : "";
       $("adText").innerHTML = esc(ad.text) + "<br><b>" + esc(ad.strong) + "</b>";
     }
     function at(ms, f) { DN.ts.push(setTimeout(f, ms)); }

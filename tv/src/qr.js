@@ -1,9 +1,12 @@
-/* Maik.Flix — gerador de QR code (ES5, modo byte, correção M, versões 1–10) */
+/* Maik.Flix — gerador de QR code (ES5, modo byte, correção M ou L, versões 1–10) */
 (function () {
   "use strict";
   // [blocos grupo1, dados grupo1, blocos grupo2, dados grupo2, ec por bloco]
   var M = [null, [1, 16, 0, 0, 10], [1, 28, 0, 0, 16], [1, 44, 0, 0, 26], [2, 32, 0, 0, 18], [2, 43, 0, 0, 24], [4, 27, 0, 0, 16],
     [4, 31, 0, 0, 18], [2, 38, 2, 39, 22], [3, 36, 2, 37, 22], [4, 43, 1, 44, 26]];
+  // correção L: menos quadradinhos no mesmo tamanho (cards pequenos sobre o vídeo)
+  var L = [null, [1, 19, 0, 0, 7], [1, 34, 0, 0, 10], [1, 55, 0, 0, 15], [1, 80, 0, 0, 20], [1, 108, 0, 0, 26], [2, 68, 0, 0, 18],
+    [2, 78, 0, 0, 20], [2, 97, 0, 0, 24], [2, 116, 0, 0, 30], [2, 68, 2, 69, 18]];
   var ALIGN = [null, [], [6, 18], [6, 22], [6, 26], [6, 30], [6, 34], [6, 22, 38], [6, 24, 42], [6, 26, 46], [6, 28, 50]];
   var EXP = [], LOG = [], i, x = 1;
   for (i = 0; i < 255; i++) { EXP[i] = x; LOG[x] = i; x <<= 1; if (x & 256) x ^= 0x11d; }
@@ -43,10 +46,10 @@
     }
     return (v << bits) | d;
   }
-  function make(text) {
+  function make(text, low) {
     var bytes = utf8(text), ver, info;
     for (ver = 1; ver <= 10; ver++) {
-      info = M[ver];
+      info = (low ? L : M)[ver];
       var cap = info[0] * info[1] + info[2] * info[3];
       var need = 4 + (ver < 10 ? 8 : 16) + bytes.length * 8;
       if (need <= cap * 8) break;
@@ -130,7 +133,7 @@
     function apply(mk) {
       var mm = [];
       for (var y = 0; y < size; y++) { mm.push(m[y].slice()); for (var xx = 0; xx < size; xx++) if (!fn[y][xx] && MASKS[mk](y, xx)) mm[y][xx] ^= 1; }
-      var fb = bch((0 << 3) | mk, 0x537, 10) ^ 0x5412; // nível M = 00
+      var fb = bch(((low ? 1 : 0) << 3) | mk, 0x537, 10) ^ 0x5412; // nível M = 00, L = 01
       for (var k = 0; k < 15; k++) {
         var bt = (fb >> k) & 1;
         // cópia 1 (em volta do localizador superior esquerdo)

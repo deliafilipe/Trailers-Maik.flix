@@ -806,31 +806,31 @@ body.ptr .navi:hover, body.ptr .btn:hover, body.ptr .key:hover, body.ptr .pill:h
 
 /* ---------- card de apoio (Pix, 15 s) que vira o anúncio (Maik Ads, 15 s) ----------
    #donate: on > open (abre a partir da pata) > ads (a pata vira verde) > close */
-#donate { position: absolute; left: 76px; top: 116px; width: 392px; height: 596px; display: none;
-  -webkit-transform: scale(.78); transform: scale(.78); -webkit-transform-origin: 0 0; transform-origin: 0 0;   /* desenhado em 392x596, mostrado a 78% */
+#donate { position: absolute; left: 76px; top: 104px; width: 392px; height: 620px; display: none;
+  -webkit-transform: scale(.55); transform: scale(.55); -webkit-transform-origin: 0 0; transform-origin: 0 0;   /* desenhado em 392x620, mostrado a 55% */
   -webkit-transition: top .35s; transition: top .35s; }
 #donate.on { display: block; }
-#osd:not(.hide) ~ #donate { top: 200px; }
-#player.live #osd:not(.hide) ~ #donate { top: 116px; }        /* ao vivo não há botões no canto */
-#dnCard { position: absolute; left: 0; top: 0; width: 392px; height: 596px; border-radius: 34px; overflow: hidden; opacity: 0; text-align: center;
+#osd:not(.hide) ~ #donate { top: 190px; }
+#player.live #osd:not(.hide) ~ #donate { top: 104px; }        /* ao vivo não há botões no canto */
+#dnCard { position: absolute; left: 0; top: 0; width: 392px; height: 620px; border-radius: 34px; overflow: hidden; opacity: 0; text-align: center;
   background: #0c0c11;
   background: -webkit-radial-gradient(50% -20px, 340px 210px, rgba(229,9,20,.42), rgba(229,9,20,0)), -webkit-linear-gradient(top, #17131a, #0c0c11 45%, #09090d);
   background: radial-gradient(340px 210px at 50% -20px, rgba(229,9,20,.42), rgba(229,9,20,0)), linear-gradient(to bottom, #17131a, #0c0c11 45%, #09090d);
   box-shadow: inset 0 0 0 1px rgba(255,255,255,.1); }
-.dnGl { position: absolute; left: 0; top: 0; width: 392px; height: 596px; border-radius: 34px; opacity: 0;
+.dnGl { position: absolute; left: 0; top: 0; width: 392px; height: 620px; border-radius: 34px; opacity: 0;
   background: #0b0e12;
   background: -webkit-radial-gradient(50% -20px, 340px 210px, rgba(0,214,150,.4), rgba(0,214,150,0)), -webkit-linear-gradient(top, #0f1a1a, #0b0e12 45%, #090a0e);
   background: radial-gradient(340px 210px at 50% -20px, rgba(0,214,150,.4), rgba(0,214,150,0)), linear-gradient(to bottom, #0f1a1a, #0b0e12 45%, #090a0e);
   box-shadow: inset 0 0 0 1px rgba(255,255,255,.1); -webkit-transition: opacity .45s; transition: opacity .45s; }
 #donate.ads .dnGl { opacity: 1; }
 .dnA, .dnB { position: absolute; left: 0; top: 0; width: 392px; }
-.dnH { margin-top: 88px; height: 64px; font-size: 27px; font-weight: 700; letter-spacing: -.7px; line-height: 32px; color: #fff; }
+.dnH { margin-top: 80px; height: 68px; font-size: 32px; font-weight: 700; letter-spacing: -.8px; line-height: 34px; color: #fff; }
 .dnH b { font-weight: 900; } .dnH b i { font-style: normal; color: #ff2a35; }
-.dnWord { display: block; height: 30px; width: auto; margin: 0 auto; }
-.dnSub { margin-top: 5px; height: 28px; padding: 0 20px; font-size: 24px; line-height: 28px; font-weight: 600; color: #e9e9ee; letter-spacing: -.3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.dnQr { position: relative; width: 322px; height: 322px; margin: 20px auto 0; }
-.dnQr svg { position: absolute; left: 0; top: 0; width: 322px; height: 322px; }
-.dnS { margin-top: 16px; height: 54px; padding: 0 20px; font-size: 22px; line-height: 27px; font-weight: 400; color: #b4b4bf; overflow: hidden; }
+.dnWord { display: block; height: 34px; width: auto; margin: 0 auto; }
+.dnSub { margin-top: 3px; height: 32px; padding: 0 10px; font-size: 29px; line-height: 32px; font-weight: 600; color: #e9e9ee; letter-spacing: -.3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dnQr { position: relative; width: 360px; height: 360px; margin: 14px auto 0; }
+.dnQr svg { position: absolute; left: 0; top: 0; width: 360px; height: 360px; }
+.dnS { margin-top: 12px; height: 68px; padding: 0 8px; letter-spacing: -.4px; font-size: 28px; line-height: 34px; font-weight: 400; color: #b4b4bf; overflow: hidden; }
 .dnS b { color: #fff; font-weight: 700; }
 .dnA > div, .dnB > div { opacity: 0; }
 #donate.open .dnA > div { -webkit-animation: dnUp .5s cubic-bezier(.2,.8,.3,1) both; animation: dnUp .5s cubic-bezier(.2,.8,.3,1) both; }
@@ -856,8 +856,8 @@ body.ptr .navi:hover, body.ptr .btn:hover, body.ptr .key:hover, body.ptr .pill:h
 @keyframes dnUp { from { opacity: 0; transform: translateY(26px); } to { opacity: 1; transform: translateY(0); } }
 @-webkit-keyframes dnOff { from { opacity: 1; } to { opacity: 0; } }
 @keyframes dnOff { from { opacity: 1; } to { opacity: 0; } }
-@-webkit-keyframes dnOpen { from { opacity: 0; -webkit-clip-path: inset(0 130px 596px 130px round 34px); } 12% { opacity: 1; } to { opacity: 1; -webkit-clip-path: inset(0 0 0 0 round 34px); } }
-@keyframes dnOpen { from { opacity: 0; clip-path: inset(0 130px 596px 130px round 34px); } 12% { opacity: 1; } to { opacity: 1; clip-path: inset(0 0 0 0 round 34px); } }
+@-webkit-keyframes dnOpen { from { opacity: 0; -webkit-clip-path: inset(0 130px 620px 130px round 34px); } 12% { opacity: 1; } to { opacity: 1; -webkit-clip-path: inset(0 0 0 0 round 34px); } }
+@keyframes dnOpen { from { opacity: 0; clip-path: inset(0 130px 620px 130px round 34px); } 12% { opacity: 1; } to { opacity: 1; clip-path: inset(0 0 0 0 round 34px); } }
 @-webkit-keyframes dnClose { from { opacity: 1; -webkit-clip-path: inset(0 0 0 0 round 34px); } 85% { opacity: 1; } to { opacity: 0; -webkit-clip-path: inset(0 130px 560px 130px round 34px); } }
 @keyframes dnClose { from { opacity: 1; clip-path: inset(0 0 0 0 round 34px); } 85% { opacity: 1; } to { opacity: 0; clip-path: inset(0 130px 560px 130px round 34px); } }
 @-webkit-keyframes dnShine { from { left: -220px; } to { left: 580px; } }
