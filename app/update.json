@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-22T14:04:35Z",
+  "updated": "2026-12-22T15:53:34Z",
   "apk": {
     "versionCode": 32,
     "versionName": "1.0.32",
@@ -21,5 +21,10 @@
     "project": "https://github.com/deliafilipe/Trailers-Maik.flix/releases/download/tv-1.25.0/MaikPlayer-Samsung_1.25.0_projeto.zip",
     "projectSha256": "763222ed27c8dd477ebcb997a897fd07852552b96469295f5e94c77057ad70b5",
     "notes": "Novo nome: Maik.Flix agora é Maik Player"
+  },
+  "androidtv": {
+    "version": "1.25.1",
+    "url": "https://github.com/deliafilipe/Trailers-Maik.flix/releases/download/androidtv-1.25.1/MaikPlayer-TV-1.25.1.apk",
+    "sha256": "4eb1872ab68a20d2ed3515f57e7e9c29dbd2d477561377a914a268f92174eb53"
   }
 }
