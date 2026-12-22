@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-22T14:04:23Z",
+  "updated": "2026-12-22T14:04:35Z",
   "apk": {
     "versionCode": 32,
     "versionName": "1.0.32",
@@ -9,17 +9,17 @@
     "notes": "Novo nome: Maik Player, com logo, ícone e abertura novos"
   },
   "tv": {
-    "version": "1.24.2",
-    "url": "https://github.com/deliafilipe/Trailers-Maik.flix/releases/download/tv-1.24.2/com.filipe.flixtv_1.24.2_all.ipk",
-    "sha256": "211fba4167118cfd8c07a546b32bfeacf51c067ffa3bb246c4288bdc7e62b9db",
-    "notes": "Card de Pix e Maik Ads 30% menor"
+    "version": "1.25.0",
+    "url": "https://github.com/deliafilipe/Trailers-Maik.flix/releases/download/tv-1.25.0/com.filipe.flixtv_1.25.0_all.ipk",
+    "sha256": "59b8f8b26b46bce4eec0bd24d1901e59263c4ce1ef2e04692f00cbdabbf7f690",
+    "notes": "Novo nome: Maik.Flix agora é Maik Player"
   },
   "samsung": {
-    "version": "1.24.2",
-    "url": "https://github.com/deliafilipe/Trailers-Maik.flix/releases/download/tv-1.24.2/MaikFlix_1.24.2_sem-assinatura.wgt",
-    "sha256": "62516633f6fce562e82811e3c49ccc727daaf3ae5eba0acbb9dd58a176977715",
-    "project": "https://github.com/deliafilipe/Trailers-Maik.flix/releases/download/tv-1.24.2/MaikFlix-Samsung_1.24.2_projeto.zip",
-    "projectSha256": "aa890ee80d8392c0337baad59d55957867a9a43f8ad6a1554859e5f83793e9a0",
-    "notes": "Card de Pix e Maik Ads 30% menor"
+    "version": "1.25.0",
+    "url": "https://github.com/deliafilipe/Trailers-Maik.flix/releases/download/tv-1.25.0/MaikPlayer_1.25.0_sem-assinatura.wgt",
+    "sha256": "62db7238d5a703e804fda5be5e3f1344ca61b64883b43b11395027b657b49281",
+    "project": "https://github.com/deliafilipe/Trailers-Maik.flix/releases/download/tv-1.25.0/MaikPlayer-Samsung_1.25.0_projeto.zip",
+    "projectSha256": "763222ed27c8dd477ebcb997a897fd07852552b96469295f5e94c77057ad70b5",
+    "notes": "Novo nome: Maik.Flix agora é Maik Player"
   }
 }
