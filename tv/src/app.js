@@ -3649,7 +3649,8 @@
     if ((ec === 3 || ec === 4) && navigator.onLine !== false && !P.badDone) { P.badDone = true; markBad(P.it); }
     var c = video.error ? video.error.code : 0;
     setCenter("");
-    pmsg((c === 4 ? "A TV não conseguiu tocar este fluxo.<br>Formato possivelmente não suportado pelo navegador da TV."
+    pmsg((window.MaikTV ? "Não foi possível abrir este vídeo.<br>O canal ou o servidor da lista pode estar fora do ar."
+      : c === 4 ? "A TV não conseguiu tocar este fluxo.<br>Formato possivelmente não suportado pelo navegador da TV."
       : c === 2 ? "Erro de rede.<br>Confira sua conexão e os dados de acesso do IPTV."
       : "Não foi possível reproduzir (erro " + c + ").") + "<br><br><small>Aperte Voltar para sair</small>");
   });
@@ -4904,9 +4905,9 @@
      --------------------------------------------------------- */
   var CAST = { c: null, id: store("castId") || "", ctl: 0, last: "" };
   if (!CAST.id) { CAST.id = "tv" + Math.random().toString(36).slice(2, 10); store("castId", CAST.id); }
-  function castKind() { return window.tizen ? "samsung" : "lg"; }
+  function castKind() { return window.MaikTV ? "androidtv" : window.tizen ? "samsung" : "lg"; }
   function castState() {
-    var o = { t: "st", tv: CAST.id, name: window.tizen ? "TV Samsung" : "TV LG", kind: castKind(), mode: screen === "player" ? P.mode : "" };
+    var o = { t: "st", tv: CAST.id, name: window.MaikTV ? "Android TV" : window.tizen ? "TV Samsung" : "TV LG", kind: castKind(), mode: screen === "player" ? P.mode : "" };
     if (o.mode && P.it) {
       o.title = P.it.name; o.img = P.it.logo || ""; o.paused = !!video.paused;
       if (o.mode === "vod") {
@@ -5016,16 +5017,27 @@
     if (STORE) return myVersion().then(function () { UPD.next = null; });      // na loja, quem atualiza é a LG Content Store
     return myVersion().then(function (mine) {
       return http(UPD_URL + "?t=" + Math.floor(Date.now() / 600000)).then(function (j) {
-        var tv = j && (window.tizen ? j.samsung : j.tv);     // cada TV olha só a própria versão
+        var tv = j && (window.MaikTV ? j.androidtv : window.tizen ? j.samsung : j.tv);     // cada TV olha só a própria versão
         if (!tv || !tv.version || verCmp(tv.version, mine) <= 0) { UPD.next = null; return; }
         UPD.next = tv;
         if (store("updSeen") === tv.version || screen === "player" || DLG.open || ACU.open) return;
         store("updSeen", tv.version);
         dialog("Nova versão do Maik Player disponível: " + tv.version + " (esta TV está na " + mine + ").", [
-          { label: "Como atualizar", act: function () { showAccount("upd"); } }, { label: "Depois" }]);
+          { label: window.MaikTV ? "Atualizar agora" : "Como atualizar", act: function () { if (window.MaikTV) tvUpdate(); else showAccount("upd"); } }, { label: "Depois" }]);
       });
     }).then(null, function () {});
   }
+  // Android TV: o próprio app baixa, confere e chama o instalador do Android
+  function tvUpdate() {
+    var u = UPD.next; if (!u || !window.MaikTV) return;
+    toast("Baixando a versão " + u.version + "…"); window.MaikTV.atualizar(String(u.url || ""), String(u.sha256 || ""));
+  }
+  window.MaikTVAtualiza = function (t, v) {
+    if (t === "baixando") toast("Baixando a atualização… " + v + "%");
+    else if (t === "instalando") toast("Confirme a instalação na tela da TV");
+    else if (t === "cancelado") toast("Atualização cancelada");
+    else toast("Não deu para atualizar: " + v);
+  };
 
   /* ---- tela "Conta" (QR code para entrar com o Google pelo celular) ---- */
   var ACU = { open: false, row: 0, idx: 0, pid: "", key: null, poll: null, t0: 0, from: "", state: "" };
@@ -5091,7 +5103,7 @@
   function acRows() {
     if (ACU.state === "qr") return [ACU.from === "setup" ? (STORE ? [{ t: "Ver demonstração", a: "demo" }, { t: "Sair do app", a: "exit" }] : [{ t: "Sair do app", a: "exit" }]) : [{ t: ACU.from === "start" ? "Agora não" : "Cancelar", a: "close" }]];
     if (ACU.state === "on") return [
-      [{ t: "Sincronizar agora", a: "sync" }, { t: "Trocar lista IPTV", a: "list" }, { t: "Fechar", a: "close" }],
+      (window.MaikTV && UPD.next ? [{ t: "Atualizar para " + UPD.next.version, a: "tvupd" }] : []).concat([{ t: "Sincronizar agora", a: "sync" }, { t: "Trocar lista IPTV", a: "list" }, { t: "Fechar", a: "close" }]),
       [{ t: "Sair desta TV", a: "out" }, { t: "Sair de todos os aparelhos", a: "outall" }, { t: "Apagar meus dados", a: "delete" }]];
     if (ACU.state === "busy") return [[]];
     return [[{ t: "Fechar", a: "close" }]];
@@ -5148,6 +5160,7 @@
     if (a === "close") { closeAccount(); return; }
     if (a === "sync") { toast("Sincronizando…"); syncPull(true).then(function () { return syncPush(); }).then(function () { renderAccount(); toast(AC.err ? "Não consegui sincronizar agora" : "Tudo sincronizado"); }); return; }
     if (a === "exit") { exitApp(); return; }
+    if (a === "tvupd") { closeAccount(); tvUpdate(); return; }
     if (a === "demo") {                       // lista de demonstração: só vídeos livres, sem conta e sem IPTV
       if (saveIptv({ m3u: DEMO_M3U })) { closeAccount(); toast("Abrindo a demonstração…"); iptvReload(); }
       return;
