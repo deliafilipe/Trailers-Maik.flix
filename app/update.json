@@ -1,12 +1,12 @@
 {
-  "updated": "2026-12-22T10:17:10Z",
+  "updated": "2026-12-22T14:04:23Z",
   "apk": {
-    "versionCode": 31,
-    "versionName": "1.0.31",
-    "url": "https://github.com/deliafilipe/Trailers-Maik.flix/releases/download/apk-31/MaikFlix-1.0.31.apk",
-    "sha256": "6a6082a83a7a99d908cf50cb418c5d253af41278b8df653bd6f80d081e71c898",
+    "versionCode": 32,
+    "versionName": "1.0.32",
+    "url": "https://github.com/deliafilipe/Trailers-Maik.flix/releases/download/apk-32/MaikPlayer-1.0.32.apk",
+    "sha256": "97c832c45e38655d3afd6e985631f64adb9490542bddf91eea5926c62cf1e789",
     "chave": 1,
-    "notes": "Celular: card de Pix e Maik Ads 40% menor e no canto esquerdo"
+    "notes": "Novo nome: Maik Player, com logo, ícone e abertura novos"
   },
   "tv": {
     "version": "1.24.2",
