@@ -3671,7 +3671,7 @@
   /* ---------------------------------------------------------
      Teclado / controle remoto
      --------------------------------------------------------- */
-  var lastKey = 0, lastCode = 0, lastTs = 0;
+  var lastKey = Date.now(), lastCode = 0, lastTs = 0;      // conta a partir da abertura: o protetor de tela não entra antes da hora
   document.addEventListener("keydown", function (e) {
     if (INTRO) { introEnd(true); e.preventDefault(); return; }          // abertura: qualquer tecla pula
     var k = e.keyCode, now = Date.now();
