@@ -1,12 +1,12 @@
 {
-  "updated": "2026-12-22T15:53:34Z",
+  "updated": "2026-12-22T16:09:25Z",
   "apk": {
-    "versionCode": 32,
-    "versionName": "1.0.32",
-    "url": "https://github.com/deliafilipe/Trailers-Maik.flix/releases/download/apk-32/MaikPlayer-1.0.32.apk",
-    "sha256": "97c832c45e38655d3afd6e985631f64adb9490542bddf91eea5926c62cf1e789",
+    "versionCode": 33,
+    "versionName": "1.0.33",
+    "url": "https://github.com/deliafilipe/Trailers-Maik.flix/releases/download/apk-33/MaikPlayer-1.0.33.apk",
+    "sha256": "796eb9a93fe3266158622c7d5ff018ceb5250e3d1b6636dea57eec7d63bed6c0",
     "chave": 1,
-    "notes": "Novo nome: Maik Player, com logo, ícone e abertura novos"
+    "notes": "Transmitir para TV sem o app: vídeo começa direto, sem Pix nem anúncio"
   },
   "tv": {
     "version": "1.25.0",
