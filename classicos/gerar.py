@@ -110,3 +110,10 @@ assert len({i["id"] for i in itens}) == len(itens)
 json.dump({"versao": 1, "grupos": [K, C, F, N, L], "itens": itens}, open(A + "/catalogo.json", "w", encoding="utf-8"), ensure_ascii=False, indent=1)
 assert set(CARTAZ) <= {i["original"] for i in itens} and set(DESTAQUE) <= set(CARTAZ)
 print(len(itens), "títulos,", sum(1 for i in itens if i["cartaz"]), "cartazes")
+# carimbo de versão: o navegador nunca mistura página nova com app.js/catálogo antigos guardados
+import re, os
+_d = os.path.dirname(os.path.abspath(__file__)); _r = lambda n: open(os.path.join(_d, n), encoding="utf-8").read()
+_js = re.sub(r'"catalogo\.json[^"]*"', '"catalogo.json?v=%s"' % hashlib.md5(_r("catalogo.json").encode()).hexdigest()[:8], _r("app.js"))
+open(os.path.join(_d, "app.js"), "w", encoding="utf-8").write(_js)
+_h = re.sub(r'app\.js[^"]*"', 'app.js?v=%s"' % hashlib.md5(_js.encode()).hexdigest()[:8], _r("index.html"))
+open(os.path.join(_d, "index.html"), "w", encoding="utf-8").write(_h)

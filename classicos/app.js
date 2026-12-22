@@ -53,7 +53,7 @@
     function next() { var i = q.shift(); if (!i) { if (n === list.length) { testing = false; $("tt").textContent = "Testar de novo"; } return; } check(i, function (ok) { n++; if (ok) good++; else bad.push(i.titulo); (cards[i.id] || []).forEach(function (b) { b.classList.remove("ok", "no"); b.classList.add(ok ? "ok" : "no"); }); upd(); next(); }); }
     upd(); next(); next(); next();
   };
-  fetch("catalogo.json", { cache: "no-store" }).then(function (r) { return r.json(); }).then(function (c) {
+  fetch("catalogo.json?v=9b237c2d", { cache: "no-store" }).then(function (r) { return r.json(); }).then(function (c) {
     list = c.itens; grupos = c.grupos;
     [""].concat(grupos).forEach(function (g) { var b = el("button", "", g || "Início"); b.dataset.g = g; b.onclick = function () { home(g); }; $("ch").appendChild(b); });
     home("");
