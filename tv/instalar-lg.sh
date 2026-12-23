@@ -13,7 +13,8 @@ main() {
   command -v node >/dev/null || para "Falta o Node. Rode: pkg install -y nodejs"
   if ! command -v ares-install >/dev/null; then
     diz "Preparando o instalador da LG (demora alguns minutos, só na primeira vez)"
-    npm install -g --no-fund --no-audit @webos-tools/cli || para "Não consegui baixar o instalador da LG. Confira a internet e rode de novo."
+    # A LG não lista o Android entre os sistemas aceitos, mas a ferramenta roda no Termux: por isso o --force.
+    npm install -g --force --no-fund --no-audit @webos-tools/cli || para "Não consegui preparar o instalador da LG. Mande um print desta tela para quem te enviou o comando."
   fi
 
   diz "Olhe na TV, no app Developer Mode, e digite o número do IP Address"
