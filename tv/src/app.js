@@ -167,6 +167,7 @@
     up: '<svg viewBox="0 0 24 24"><path d="M2 21h3V9H2v12zm19-11a2 2 0 0 0-2-2h-6.3l.95-4.57.03-.32a1.5 1.5 0 0 0-.44-1.06L12.17 1 6.59 6.59A2 2 0 0 0 6 8v11a2 2 0 0 0 2 2h9a2 2 0 0 0 1.84-1.22l3.02-7.05c.09-.23.14-.47.14-.73v-2z"/></svg>',
     down: '<svg viewBox="0 0 24 24"><path d="M22 3h-3v12h3V3zM3 14a2 2 0 0 0 2 2h6.3l-.95 4.57-.03.32c0 .41.17.79.44 1.06l1.07 1.05 5.58-5.59c.36-.36.59-.86.59-1.41V5a2 2 0 0 0-2-2H7a2 2 0 0 0-1.84 1.22L2.14 11.27c-.09.23-.14.47-.14.73v2z"/></svg>',
     film: '<svg viewBox="0 0 24 24"><path d="M4 4h16a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1zm1 2v2h2V6H5zm12 0v2h2V6h-2zM5 10v4h2v-4H5zm12 0v4h2v-4h-2zM5 16v2h2v-2H5zm12 0v2h2v-2h-2zM9 6v12h6V6H9z"/></svg>',
+    x: '<svg viewBox="0 0 24 24"><path d="M18.3 7.1l-1.4-1.4L12 10.6 7.1 5.7 5.7 7.1l4.9 4.9-4.9 4.9 1.4 1.4 4.9-4.9 4.9 4.9 1.4-1.4-4.9-4.9z"/></svg>',
     grid: '<svg viewBox="0 0 24 24"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></svg>',
     restart: '<svg viewBox="0 0 24 24"><path d="M12 5V1.5L7 6.5l5 5V7.2a5.8 5.8 0 1 1-5.8 5.8H4a8 8 0 1 0 8-8z"/></svg>'
   };
@@ -301,7 +302,42 @@
     for (var k in p) if (p.hasOwnProperty(k)) u += "&" + k + "=" + encodeURIComponent(p[k]);
     return px(u);
   }
-  function xtApi(p) { return PXB ? pxReady().then(function () { return http(xtApiUrl(p)); }) : http(xtApiUrl(p)); }
+  function pausa(ms) { return new Promise(function (res) { setTimeout(res, ms); }); }
+  // n = quantas vezes tentar: uma falha passageira do servidor não pode virar "não carregou"
+  function xtApi(p, n) {
+    function go() { return PXB ? pxReady().then(function () { return http(xtApiUrl(p)); }) : http(xtApiUrl(p)); }
+    function vez(i) {
+      return go().then(null, function (e) {
+        if (i >= (n || 1) || navigator.onLine === false || /HTTP 40[014]/.test(String(e && e.message))) throw e;
+        return pausa(i === 1 ? 900 : 2800).then(function () { return vez(i + 1); });
+      });
+    }
+    return vez(1);
+  }
+  // o servidor devolve uma lista (às vezes um objeto numerado). Qualquer outra coisa é erro, não "lista vazia"
+  function toList(r) {
+    if (!r || typeof r !== "object") return null;
+    if (typeof r.length === "number") return r;
+    if (r.user_info) return null;
+    var out = [];
+    for (var k in r) if (r.hasOwnProperty(k)) { if (!r[k] || typeof r[k] !== "object") return null; out.push(r[k]); }
+    return out;
+  }
+  // por que não abriu? sem internet, lista vencida, bloqueada ou (só para vídeo) em uso em outra tela
+  function whyNot(vid) {
+    if (navigator.onLine === false) return Promise.resolve("A TV está sem internet.");
+    if (!hasXtream()) return Promise.resolve("");
+    return withTimeout(xtApi({}), 12000).then(function (r) {
+      var u = r && r.user_info; if (!u) return "";
+      if (String(u.auth) === "0") return "O servidor não aceitou o usuário e a senha da sua lista.";
+      var st = String(u.status || ""), ex = parseInt(u.exp_date, 10), d = ex ? new Date(ex * 1000) : null;
+      if (/expired/i.test(st) || (d && d < new Date())) return "Sua lista venceu" + (d ? " em " + pad2(d.getDate()) + "/" + pad2(d.getMonth() + 1) + "/" + d.getFullYear() : "") + ". Fale com quem fornece a lista.";
+      if (/banned|disabled/i.test(st)) return "Sua lista está bloqueada no servidor. Fale com quem fornece a lista.";
+      var on = parseInt(u.active_cons, 10) || 0, m = parseInt(u.max_connections, 10) || 0;
+      if (vid && m && on >= m) return "Sua lista permite " + m + (m > 1 ? " telas" : " tela") + " por vez, e o servidor diz que já está no limite.";
+      return "";
+    }, function () { return "O servidor da sua lista não respondeu."; });
+  }
   var XTP = null;
   function xtUrl(kind, id, ext) {
     if (!XTP) {
@@ -409,6 +445,12 @@
     var ks = Object.keys(MEM).filter(function (k) { return !keep[k]; }).sort(function (a, b) { return MEM[a].u - MEM[b].u; });
     for (var i = 0; i < ks.length && memTotal > MEM_MAX_ITEMS; i++) { memTotal -= MEM[ks[i]].items.length; delete MEM[ks[i]]; }
   }
+  // entrega (ou avisa que falhou) para quem estava esperando a categoria: sem isto a fileira ficava "carregando" para sempre
+  function solta(k, items, err) {
+    var w = WAIT[k]; if (!w) return; delete WAIT[k];
+    w.forEach(function (f) { if (err) f.no(err); else f.ok(items); });
+  }
+  function soltaTipo(t, err) { Object.keys(WAIT).forEach(function (k) { if (!t || k.indexOf(t + ":") === 0) solta(k, [], err); }); }
   function loadCat(t, c) {
     var k = ck(t, c);
     var m = memItems(t, c);
@@ -419,7 +461,7 @@
         var arr; try { arr = JSON.parse(rec.j); } catch (e) { arr = []; }
         return putMem(t, c, arr);
       }
-      return new Promise(function (res) { (WAIT[k] = WAIT[k] || []).push(res); Sync.prioritize(t, c); });
+      return new Promise(function (res, rej) { (WAIT[k] = WAIT[k] || []).push({ ok: res, no: rej }); Sync.prioritize(t, c); });
     }).then(function (items) { delete LOADING[k]; return items; }, function (e) { delete LOADING[k]; throw e; });
     return LOADING[k];
   }
@@ -488,7 +530,7 @@
      Sincronização em segundo plano
      --------------------------------------------------------- */
   var Sync = { running: false, queue: [], inflight: 0, jobs: {}, jobSeq: 0, worker: null, useWorker: true, full: {},
-    total: 0, done: 0, errors: 0, t0: 0, force: false, onCats: null };
+    total: 0, done: 0, errors: 0, t0: 0, force: false, onCats: null, later: 0, pt: null, redo: 0, redoT: null };
 
   function syncStatus(txt) { var el = $("syncStatus"); if (el) el.innerHTML = txt || ""; }
   function idleStatus() {
@@ -530,7 +572,7 @@
     var msg = { job: job.id, type: job.type, cat: job.cat };
     if (job.m3u) { msg.cmd = "m3u"; msg.url = px(CFG.m3uUrl); }
     else if (job.full) { msg.cmd = "full"; msg.url = xtApiUrl({ action: streamAction(job.type) }); }
-    else { msg.cmd = "cat"; msg.url = xtApiUrl({ action: streamAction(job.type), category_id: job.cat }); }
+    else { msg.cmd = "cat"; msg.url = xtApiUrl({ action: streamAction(job.type), category_id: job.cat }); msg.ms = WAIT[ck(job.type, job.cat)] ? 35000 : 60000; }
     var w = getWorker();
     if (w) w.postMessage(msg);
     else if (window.FlixSync) window.FlixSync.handle(msg, function (m) { setTimeout(function () { onSyncMsg(m); }, 0); });
@@ -549,11 +591,22 @@
       Sync.queue = [{ m3u: true }]; Sync.total = 1; Sync.done = 0; Sync.phase = "items"; syncPump(); return;
     }
     Promise.all(TYPES.map(function (t) {
-      return xtApi({ action: catAction(t) }).then(function (list) { return Array.isArray(list) ? list : []; }, function (e) { return { err: e }; });
+      return xtApi({ action: catAction(t) }, 3).then(function (r) {
+        var l = toList(r), vz = CAT.vz || (CAT.vz = {});
+        if (!l) throw new Error("Resposta inválida do servidor");
+        if (l.length) { delete vz[t]; return l; }
+        if (!(CAT.cats[t] || []).length) return l;
+        // tinha categorias e agora veio vazio: mantém as salvas e só acredita se continuar assim por 2 dias
+        if (!vz[t]) vz[t] = Date.now();
+        if (Date.now() - vz[t] < 2 * 86400000) throw new Error("Resposta vazia do servidor");
+        return l;
+      }).then(null, function (e) { return { err: e }; });
     })).then(function (res) {
       var allErr = res.every(function (r) { return r && r.err; });
       if (allErr) { syncFinish(res[0].err); return; }
       var changed = false;
+      Sync.catErr = res.filter(function (r) { return r.err; }).length;
+      CAT.falta = TYPES.some(function (t, i) { return res[i].err && !(CAT.cats[t] || []).length; });      // um tipo inteiro não veio: procura de novo logo, sem esperar 12 h
       TYPES.forEach(function (t, i) {
         if (res[i].err) return;
         var old = {}; (CAT.cats[t] || []).forEach(function (c) { old[String(c.id)] = c; });
@@ -574,6 +627,7 @@
   }
   function buildQueue() {
     var now = Date.now(), q = [], seen = {};
+    Sync.queue.forEach(function (j) { if (!j.full && !j.m3u && esperado(j)) { seen[ck(j.type, j.cat)] = 1; q.push(j); } });      // o que uma tela já está esperando continua na frente
     function push(t, c) {
       var k = ck(t, c.id); if (seen[k]) return; seen[k] = 1;
       for (var id in Sync.jobs) if (Sync.jobs.hasOwnProperty(id) && ck(Sync.jobs[id].type, Sync.jobs[id].cat) === k) return;
@@ -585,11 +639,13 @@
     TYPES.forEach(function (t) { (CAT.cats[t] || []).forEach(function (c) { push(t, c); }); });
     Sync.queue = q; Sync.total = q.length; Sync.done = 0;
   }
+  function esperado(j) { return !!j && (j.m3u || j.full ? Object.keys(WAIT).some(function (k) { return j.m3u || k.indexOf(j.type + ":") === 0; }) : !!WAIT[ck(j.type, j.cat)]); }
   function syncPump() {
     if (!Sync.running) return;
-    if (screen === "player") { setTimeout(syncPump, 3000); return; }   // não disputa banda com o vídeo
-    while (Sync.inflight < 2 && Sync.queue.length) sendJob(Sync.queue.shift());
-    if (!Sync.queue.length && !Sync.inflight) { if (Sync.phase !== "cats") syncFinish(); }
+    var play = screen === "player", max = function () { return esperado(Sync.queue[0]) ? 4 : play ? 0 : 2; };      // o que está na tela não espera a fila de fundo
+    while (Sync.queue.length && Sync.inflight < max()) sendJob(Sync.queue.shift());
+    if (play) { clearTimeout(Sync.pt); Sync.pt = setTimeout(syncPump, 3000); return; }                              // não disputa banda com o vídeo
+    if (!Sync.queue.length && !Sync.inflight && !Sync.later) { if (Sync.phase !== "cats") syncFinish(); }
     else if (Sync.total) syncStatus("Atualizando catálogo · " + Math.min(99, Math.round(Sync.done / Sync.total * 100)) + "%");
   }
   function syncPrioritize(t, c) {
@@ -631,7 +687,23 @@
     }
     if (m.cmd === "done") {
       if (job) { delete Sync.jobs[m.job]; Sync.inflight--; }
+      if (m.err && job) {
+        job.tries = (job.tries || 0) + 1;
+        if (job.tries < 3 && !job.m3u) {                    // caiu: refaz sozinho daqui a pouco
+          Sync.later++;
+          setTimeout(function () {
+            Sync.later--;
+            if (!job.full && Sync.full[job.type]) { if (esperado(job)) syncPrioritize(job.type, job.cat); }      // enquanto isso, descobriu que este servidor só manda tudo junto
+            else if (esperado(job)) Sync.queue.unshift(job); else Sync.queue.push(job);
+            syncPump();
+          }, job.tries === 1 ? 1200 : 4000);
+          setTimeout(syncPump, 40);
+          return;
+        }
+      }
       if (m.err) Sync.errors++;
+      if (job && (job.full || job.m3u)) soltaTipo(job.type, m.err ? new Error(m.err) : null);      // categoria que não apareceu na lista inteira está vazia mesmo
+      else if (job && m.err) solta(ck(job.type, job.cat), null, new Error(m.err));
       if (job && !job.full) Sync.done++;
       if (job && job.full) { Sync.done = Sync.total - Sync.queue.length; }
       setTimeout(syncPump, 40);
@@ -640,11 +712,18 @@
   function storeCat(t, c, m) {
     var k = ck(t, c), now = Date.now();
     var e = catEntry(t, c);
-    // servidor devolveu a categoria vazia (falha ou limite de conexões): só aceita se repetir na próxima atualização
-    if (!m.n && e && e.n > 0 && !e.z) { e.z = 1; return; }
-    if (e) delete e.z;
+    // categoria vazia (falha ou limite de conexões?): pergunta de novo em seguida; se já teve títulos, só aceita se repetir em outra atualização
+    if (!m.n && e) {
+      var first = !e.z; if (first) e.z = now;
+      if (e.n > 0 ? now - e.z < 3600000 : first) {
+        if (first) setTimeout(function () { syncPrioritize(t, c); }, 1500);
+        else solta(k, null, new Error("Resposta vazia do servidor"));
+        return;
+      }
+    }
+    if (m.n && e) delete e.z;
     dbPut("cat", k, { ts: now, n: m.n, j: m.j, x: m.x });
-    if (e) { e.n = m.n; e.ts = now; e.h = m.h || 0; }       // h = assinatura do conteúdo (coleções só releem o que mudou)
+    if (e) { e.n = m.n; e.ts = m.n ? now : now - TTL + 3600000; e.h = m.h || 0; }       // h = assinatura do conteúdo (coleções só releem o que mudou)
     // "Adicionados recentemente": mantém os 40 mais novos de cada tipo
     if (t !== "live" && CAT.recent[t]) {
       var hadRecent = CAT.recent[t].length > 0;
@@ -658,7 +737,7 @@
     if (MEM[k] || WAIT[k]) {
       var arr; try { arr = JSON.parse(m.j); } catch (x) { arr = []; }
       var items = putMem(t, c, arr);
-      if (WAIT[k]) { var w = WAIT[k]; delete WAIT[k]; w.forEach(function (f) { f(items); }); }
+      solta(k, items);
       refreshRowsFor(t, c);
     }
   }
@@ -666,6 +745,9 @@
     var wasForce = Sync.force, partial = Sync.partial;
     Sync.running = false; Sync.force = false; Sync.partial = false;
     if (partial) { saveCatalog(); idleStatus(); return; }      // só buscou uma categoria pedida pela tela
+    if (err || Sync.errors || Sync.catErr) resync(); else Sync.redo = 0;
+    Sync.catErr = 0;
+    if (err && Sync.queue.some(esperado)) { Sync.queue = Sync.queue.filter(esperado); Sync.running = Sync.partial = true; Sync.phase = "items"; setTimeout(syncPump, 0); }
     if (err && !CAT.ts) {
       if (screen === "loading") loadMsg("Não consegui conectar ao IPTV:<br><b>" + esc(err.message || err) + "</b><br><span class=\"hint\">" +
         (PXB ? "Versão site: o IPTV passa pela ponte segura" : "Confira o servidor/usuário/senha ou o link M3U no config.js") + " · OK para tentar de novo</span>", 0);
@@ -682,6 +764,25 @@
     pagesDirty = true; scheduleRebuild();
     if (CAT.ts && typeof scheduleBg === "function") scheduleBg(6000);   // catálogo novo: monta as coleções logo
   }
+
+  // faltou alguma coisa: procura de novo em alguns minutos, sem esperar a próxima atualização (12 h)
+  function resync() {
+    var w = [90000, 300000, 900000, 1800000][Math.min(3, Sync.redo++)];
+    clearTimeout(Sync.redoT);
+    Sync.redoT = setTimeout(function vai() {
+      if (Sync.running || screen === "player") { Sync.redoT = setTimeout(vai, 60000); return; }
+      if (CAT && screen !== "loading") syncStart(false);
+    }, w);
+  }
+  function catStale() { return !!CAT && (CAT.falta || Date.now() - (CAT.ts || 0) > TTL || TYPES.some(function (t) { return (CAT.cats[t] || []).some(function (c) { return !c.ts; }); })); }
+  // TV que fica ligada dias, ou em espera, também atualiza: antes só atualizava ao abrir o app
+  function refreshIfOld() {
+    if (!CAT || Sync.running || screen === "player" || screen === "loading" || document.hidden) return;
+    if (catStale() && Date.now() - Math.max(Sync.t0, CAT.ts || 0) > 1800000) syncStart(false);
+  }
+  setInterval(refreshIfOld, 20 * 60000);
+  document.addEventListener("visibilitychange", function () { if (!document.hidden) setTimeout(refreshIfOld, 5000); });
+  window.addEventListener("online", function () { setTimeout(function () { if (CAT && !Sync.running && screen !== "player" && screen !== "loading" && (Sync.redo || catStale())) syncStart(false); }, 3000); });
 
   /* ---------------------------------------------------------
      TMDB sob demanda (só o que está em foco)
@@ -806,23 +907,63 @@
   var rebuildT = null, lastRebuild = 0;
   function byAdded(a, b) { return (b.added || 0) - (a.added || 0); }
 
+  /* "Continuar assistindo". Filme sai quando termina. Série fica: terminou um episódio, aponta para o próximo;
+     só sai pelo botão "Tirar de Continuar" (ou segurando a capa no celular). */
+  var REC_MAX = 80;
+  function recEntry(key) { for (var i = 0; i < RECENT.length; i++) if (RECENT[i] && RECENT[i].k === key) return RECENT[i]; return null; }
+  function epIndex(eps, ep) {                               // a lista pode ter sido trocada por uma mais nova: acha pelo endereço ou pelo número
+    if (!eps || !ep) return -1;
+    var i = eps.indexOf(ep), j;
+    for (j = 0; i < 0 && j < eps.length; j++) if (eps[j].url === ep.url) i = j;
+    for (j = 0; i < 0 && j < eps.length; j++) if (eps[j].season === ep.season && eps[j].episode === ep.episode) i = j;
+    return i;
+  }
+  // está em "Continuar assistindo"? (abrir o 1º episódio só para espiar não conta)
+  function contHas(e) {
+    if (!e || !e.s) return false;
+    var pr = getProg(e.u) || {}, f = pr.d ? pr.t / pr.d : 0;
+    return e.s.t === "movie" ? f >= 0.02 && f <= 0.92 : !(f < 0.02 && (pr.t || 0) < 60 && /^T1 E1$/.test(e.l || ""));
+  }
+  function recEp(e) { var m = /T(\d+)\s*E(\d+)/.exec((e && e.l) || ""); return m ? { url: e.u, season: +m[1], episode: +m[2] } : null; }
   function buildCont() {
     CONT = {}; CONT_LIST = [];
     RECENT.forEach(function (e) {
-      if (CONT[e.k] || CONT_LIST.length >= 20 || !e.s) return;
-      var pr = getProg(e.u); if (!pr || !pr.d) return;
-      var f = pr.t / pr.d;
-      if (f < 0.02) return;
-      if (e.s.t === "movie") {
-        if (f > 0.92) return;
-        CONT[e.k] = { p: f, sub: fmtLeft(pr.d - pr.t), u: e.u, t: pr.t };
-      } else if (f > 0.92) {
-        CONT[e.k] = { p: 0, sub: e.l ? "Visto " + e.l + " · próximo episódio" : "Próximo episódio", u: e.u, done: true };
-      } else {
-        CONT[e.k] = { p: f, sub: (e.l ? e.l + " · " : "") + fmtLeft(pr.d - pr.t), u: e.u, t: pr.t, ep: e.l };
-      }
-      var it = unsnap(e.s); if (it) CONT_LIST.push(it);
+      if (!contHas(e) || CONT[e.k] || CONT_LIST.length >= 30) return;
+      var it = unsnap(e.s); if (it) { CONT[e.k] = contInfo(e); CONT_LIST.push(it); }
     });
+  }
+  function contInfo(e) {
+    var pr = getProg(e.u) || {}, f = pr.d ? pr.t / pr.d : 0, lb = e.l ? e.l + " · " : "";
+    if (e.s.t === "movie") return { p: f, sub: fmtLeft(pr.d - pr.t), u: e.u, t: pr.t };
+    if (f > 0.92) {
+      var eps = EPCACHE[e.k], i = epIndex(eps, recEp(e)), nx = i >= 0 ? eps[i + 1] : null;
+      return { p: 0, sub: nx ? "T" + nx.season + " E" + nx.episode + " · próximo episódio" : i >= 0 ? "Em dia · visto até " + e.l : e.l ? "Visto " + e.l + " · próximo episódio" : "Próximo episódio", u: e.u, done: true };
+    }
+    if (f < 0.02) return { p: 0, sub: lb + "começar", u: e.u, t: pr.t || 0, ep: e.l, done: true };
+    return { p: f, sub: lb + fmtLeft(pr.d - pr.t), u: e.u, t: pr.t, ep: e.l };
+  }
+  // cartão de episódio terminado: descobre qual é o próximo (do que está salvo; senão, pergunta com calma)
+  var EPASK = {};
+  function contNext() {
+    var l = CONT_LIST.filter(function (it) { var c = CONT[it.key]; return c && c.done && it.type === "series" && it.seriesId != null && !EPCACHE[it.key] && !EPASK[it.key]; }).slice(0, 8);
+    if (!l.length) return;
+    l.forEach(function (it) { EPASK[it.key] = 1; });
+    (function next() {
+      var it = l[0];
+      if (!it) return;
+      if (screen === "player") { setTimeout(next, 5000); return; }
+      l.shift();
+      loadEpisodes(it).then(function () {
+        var e = recEntry(it.key); if (!CONT[it.key] || !contHas(e)) return;
+        CONT[it.key] = contInfo(e); if (screen === "home") refreshCardsFor(it.key);
+      }).then(null, function () {}).then(function () { setTimeout(next, 300); });
+    })();
+  }
+  // tira da fileira: fica só a marca com a hora, para o celular tirar também (assistir de novo traz de volta)
+  function contDrop(it) {
+    var old = recEntry(it.key);
+    RECENT = [{ k: it.key, u: "", l: "", ts: Math.max(Date.now(), ((old && old.ts) || 0) + 1), x: 1 }].concat(RECENT.filter(function (e) { return e && e.k !== it.key; })).slice(0, REC_MAX);
+    pstore("recent3", RECENT); delete CONT[it.key]; pagesDirty = true;
   }
   function recentOf(t, n) {
     return ((CAT.recent && CAT.recent[t]) || []).filter(function (r) { return catOk(t, r.c); }).slice(0, n || 40).map(function (r) { return mk(t, r.c, r.o); });
@@ -875,7 +1016,7 @@
 
     // ---- Início ----
     var home = [];
-    if (CONT_LIST.length) home.push(hub("Continuar assistindo", "wide", contOf(), { cont: true }));
+    if (CONT_LIST.length) home.push(hub("Continuar assistindo", "wide", contOf(), { cont: true, noBad: true }));
     var intRows = interestRows(), intKeys = {};
     intRows.forEach(function (r) { intKeys[r.k] = 1; home.push(hub(r.t, "poster", r.items)); });
     var top10 = TOP.l.map(unsnap).filter(function (i) { return i && catOk(i.type, i.cat); });
@@ -885,7 +1026,7 @@
     if (newEps.length) home.push(hub("Novos episódios", "poster", newEps));
     var forYou = (RECS.forYou || []).map(unsnap).filter(Boolean);
     if (forYou.length >= 4) home.push(hub("Recomendados para você", "poster", forYou));
-    if (favVod.length) home.push(hub("Minha Lista", "poster", favVod));
+    if (favVod.length) home.push(hub("Minha Lista", "poster", favVod, { noBad: true }));
     (RECS.because || []).forEach(function (b) {
       if (b.k && intKeys[b.k]) return;
       var l = (b.items || []).map(unsnap).filter(Boolean);
@@ -918,7 +1059,7 @@
     }
     if (catSections("movie", "poster").length) {
       var mv = [], cm = contOf("movie");
-      if (cm.length) mv.push(hub("Continuar assistindo", "wide", cm, { cont: true }));
+      if (cm.length) mv.push(hub("Continuar assistindo", "wide", cm, { cont: true, noBad: true }));
       var fyM = forYou.filter(function (i) { return i.type === "movie"; });
       if (fyM.length >= 5) mv.push(hub("Recomendados para você", "poster", fyM));
       if (newMovies.length >= 5) mv.push(hub("Adicionados recentemente", "poster", newMovies));
@@ -926,7 +1067,7 @@
     }
     if (catSections("series", "poster").length) {
       var sv = [], cs = contOf("series");
-      if (cs.length) sv.push(hub("Continuar assistindo", "wide", cs, { cont: true }));
+      if (cs.length) sv.push(hub("Continuar assistindo", "wide", cs, { cont: true, noBad: true }));
       var fyS = forYou.filter(function (i) { return i.type === "series"; });
       if (fyS.length >= 5) sv.push(hub("Recomendados para você", "poster", fyS));
       if (newSeries.length >= 5) sv.push(hub("Atualizadas recentemente", "poster", newSeries));
@@ -940,11 +1081,11 @@
       PAGES.push({ id: "coll", label: "Coleções", sections: cl, featured: cf.slice(0, 7) });
     }
     var ml = [];
-    if (CONT_LIST.length) ml.push(hub("Continuar assistindo", "wide", contOf(), { cont: true }));
+    if (CONT_LIST.length) ml.push(hub("Continuar assistindo", "wide", contOf(), { cont: true, noBad: true }));
     ml.push(hub("Sua retrospectiva", "mood", retroMonths().map(retroCard)));
     var favM = favVod.filter(function (i) { return i.type === "movie"; }), favS = favVod.filter(function (i) { return i.type === "series"; });
-    if (favM.length) ml.push(hub("Filmes", "poster", favM));
-    if (favS.length) ml.push(hub("Séries", "poster", favS));
+    if (favM.length) ml.push(hub("Filmes", "poster", favM, { noBad: true }));
+    if (favS.length) ml.push(hub("Séries", "poster", favS, { noBad: true }));
     var upc = UPC.map(function (u) { var x = unsnap(u.s); if (x) x._sub = "T" + u.se + " E" + u.ep + "  ·  " + dayLabel(u.d); return x; }).filter(Boolean);
     if (upc.length) ml.splice(CONT_LIST.length ? 1 : 0, 0, hub("Próximos lançamentos", "wide", upc));
     if (newEps.length) ml.splice(CONT_LIST.length ? 1 : 0, 0, hub("Novos episódios", "poster", newEps));
@@ -956,6 +1097,7 @@
 
     lastRebuild = Date.now();
     pagesDirty = false;
+    setTimeout(contNext, 1500);
   }
   function pageIndex(id) { for (var i = 0; i < PAGES.length; i++) if (PAGES[i].id === id) return i; return -1; }
   function homeIdx() { return Math.max(0, pageIndex("home")); }
@@ -1448,7 +1590,8 @@
     if (!it) {
       var s = secs()[H.row];
       $("infoKicker").textContent = ""; $("infoTitle").textContent = s && !secItems(s) ? s.title : "";
-      $("infoMeta").innerHTML = ""; $("infoOverview").textContent = s && !secItems(s) ? "Carregando…" : "";
+      var rw = H.rowEls[H.row];
+      $("infoMeta").innerHTML = ""; $("infoOverview").textContent = s && !secItems(s) ? (rw && rw.state === "fail" ? "O servidor não respondeu. Aperte OK para tentar de novo." : "Carregando…") : "";
       setBg($("infoBg"), null); $("infoLogo").className = ""; return;
     }
     if (it.retro) {
@@ -1528,15 +1671,23 @@
     if (!r || !s) return;
     var L = LAY[s.layout], items = secItems(s);
     if (!items) {                                           // ainda não carregada: esqueleto + pede a categoria
-      if (r.state !== "skel") {
+      if (r.state !== "skel" && r.state !== "fail") {
         var h = "";
         for (var q = 0; q < L.vis + 1; q++) h += '<div class="card skel ' + L.cls + '" style="left:' + q * L.step + 'px"></div>';
         r.track.innerHTML = h; r.cards = {}; r.state = "skel"; tx(r.track, 0, 0);
         loadCat(s.type, s.cat).then(function () {
-          if (screen !== "home" || H.rowEls[i] !== r) return;
+          if (H.rowEls[i] !== r) return;
+          if (screen !== "home") { r.state = ""; return; }     // saiu da tela: pede de novo quando voltar
           r.el.firstChild.innerHTML = rowTitleHTML(s);
           updateTrack(i);
           if (i === H.row) updateInfo(true);
+        }, function () {
+          if (H.rowEls[i] !== r) return;
+          if (screen !== "home") { r.state = ""; return; }
+          r.state = "fail"; r.fails = (r.fails || 0) + 1;
+          r.track.innerHTML = '<div class="rowEmpty" data-rf="' + i + '">Não carregou agora. Aperte <b>OK</b> para tentar de novo.</div>';
+          if (i === H.row) updateInfo(true);
+          if (r.fails < 6) setTimeout(function () { retryRow(i, r); }, 20000);      // e tenta sozinho
         });
       }
       return;
@@ -1567,6 +1718,13 @@
     }
     tx(r.track, -sc * L.step, 0);
   }
+  function retryRow(i, r) {
+    r = r || H.rowEls[i];
+    if (!r || H.rowEls[i] !== r || r.state !== "fail" || screen !== "home") return false;
+    r.state = ""; updateTrack(i); if (i === H.row) updateInfo(true);
+    return true;
+  }
+  window.addEventListener("online", function () { setTimeout(function () { for (var k in H.rowEls) if (H.rowEls.hasOwnProperty(k)) retryRow(+k); }, 2500); });
   function refreshRowsFor(t, c) {
     if (screen !== "home") return;
     for (var k in H.rowEls) if (H.rowEls.hasOwnProperty(k)) {
@@ -1693,7 +1851,7 @@
     else if (k === KEY.RIGHT) { if (col < items.length - 1) { H.cols[H.row] = col + 1; afterMove(); } }
     else if (k === KEY.UP) { if (H.row > 0) { H.row--; afterMove(); } else goTop(); }
     else if (k === KEY.DOWN) { if (H.row < SE.length - 1) { H.row++; afterMove(); } }
-    else if (k === KEY.OK) openItem(items[col], s);
+    else if (k === KEY.OK) { if (!items.length) retryRow(H.row); else openItem(items[col], s); }
     else if (k === KEY.YELLOW) toggleFav(items[col]);
     else if (isBack(k)) goTop();
   }
@@ -2249,35 +2407,72 @@
   }
 
   /* ---------------------------------------------------------
-     Episódios (sob demanda, com cache curto)
+     Episódios (sob demanda): os salvos aparecem na hora e são conferidos por trás.
+     Resposta vazia ou quebrada nunca toma o lugar de uma lista boa.
      --------------------------------------------------------- */
-  function loadEpisodes(s) {
-    if (s.episodes) return Promise.resolve(s.episodes);
-    if (EPCACHE[s.key]) { s.episodes = EPCACHE[s.key]; return Promise.resolve(s.episodes); }
-    if (s.seriesId == null) return Promise.resolve([]);
-    return dbGet("cat", "eps:" + s.seriesId).then(function (rec) {
-      if (rec && Date.now() - rec.ts < 6 * 3600000) return rec.eps;
-      return xtApi({ action: "get_series_info", series_id: s.seriesId }).then(function (r) {
-        var out = [], eps = r && r.episodes ? r.episodes : {};
-        for (var sn in eps) if (eps.hasOwnProperty(sn)) {
-          (eps[sn] || []).forEach(function (e) {
-            var inf = e.info || {};
-            out.push({ season: parseInt(e.season, 10) || parseInt(sn, 10) || 1, episode: parseInt(e.episode_num, 10) || 0, title: e.title || "",
-              url: xtUrl("series", e.id, e.container_extension || "mp4"), img: inf.movie_image || "", dur: parseInt(inf.duration_secs, 10) || 0 });
-          });
-        }
-        out.sort(function (a, b) { return a.season - b.season || a.episode - b.episode; });
-        out.forEach(function (ep, i) { if (!ep.episode) ep.episode = i + 1; });
-        var plot = r && r.info ? r.info.plot || "" : "", bd = r && r.info ? (r.info.backdrop_path || [])[0] || "" : "";
-        out.plot = plot; out.bd = bd;
-        dbPut("cat", "eps:" + s.seriesId, { ts: Date.now(), eps: out, plot: plot, bd: bd });
-        return out;
-      }).then(null, function (e) { if (rec) return rec.eps; throw e; });
-    }).then(function (eps) {
+  var EPTS = {}, EPBUSY = {};
+  function epSig(l) { return l.map(function (e) { return e.url + "|" + e.season + "|" + e.episode; }).join(); }
+  // o provedor às vezes recadastra a série com outro código: acha pelo nome, na mesma categoria
+  function renewed(s) {
+    if (s.cat == null || s.cat === "") return Promise.resolve(null);
+    function nk(n) { return normKey(n).replace(/ (19|20)\d\d$/, ""); }
+    return xtApi({ action: "get_series", category_id: s.cat }, 2).then(function (r) {
+      var l = toList(r) || [], a = nk(s.oname || s.name), q = (s._o && s._o.q) || "", hit = null, i;
+      for (i = 0; i < l.length; i++) {
+        if (String(l[i].series_id) === String(s.seriesId)) return null;            // continua lá com o mesmo código
+        if (nk(l[i].name) === a && (!hit || qualOf(l[i].name) === q)) hit = l[i];
+      }
+      return hit ? hit.series_id : null;
+    }, function () { return null; });
+  }
+  function epsFetch(s) {
+    if (EPBUSY[s.key]) return EPBUSY[s.key];
+    function pega(id) {
+      return xtApi({ action: "get_series_info", series_id: id }, 3).then(function (r) { if (!r || typeof r !== "object" || r.user_info) throw new Error("Resposta inválida do servidor"); return r; });
+    }
+    function tem(r) { var e = r.episodes; for (var a in e) if (e.hasOwnProperty(a) && (toList(e[a]) || []).length) return true; return false; }
+    var p = pega(s.seriesId).then(function (r) {
+      return tem(r) ? r : pausa(900).then(function () { return pega(s.seriesId); });               // servidor cheio às vezes responde "sem episódios"
+    }).then(function (r) {
+      return tem(r) ? r : renewed(s).then(function (id) { return id == null ? r : pega(id); });
+    }).then(function (r) {
+      var out = [], eps = r.episodes || {};
+      for (var sn in eps) if (eps.hasOwnProperty(sn)) {
+        (toList(eps[sn]) || []).forEach(function (e) {
+          var inf = e.info || {};
+          out.push({ season: parseInt(e.season, 10) || parseInt(sn, 10) || 1, episode: parseInt(e.episode_num, 10) || 0, title: e.title || "",
+            url: xtUrl("series", e.id, e.container_extension || "mp4"), img: inf.movie_image || "", dur: parseInt(inf.duration_secs, 10) || 0 });
+        });
+      }
+      out.sort(function (a, b) { return a.season - b.season || a.episode - b.episode; });
+      out.forEach(function (ep, i) { if (!ep.episode) ep.episode = i + 1; });
+      var plot = r.info ? r.info.plot || "" : "", bd = r.info ? (r.info.backdrop_path || [])[0] || "" : "";
+      out.plot = plot; out.bd = bd;
+      if (out.length) { EPCACHE[s.key] = out; EPTS[s.key] = Date.now(); dbPut("cat", "eps:" + s.seriesId, { ts: Date.now(), eps: out, plot: plot, bd: bd }); }
+      return out;
+    });
+    function fim() { delete EPBUSY[s.key]; }
+    EPBUSY[s.key] = p; p.then(fim, fim);
+    return p;
+  }
+  // onNew(): o servidor tinha uma lista diferente da salva · fresh: só serve lista conferida há menos de 6 h
+  function loadEpisodes(s, onNew, fresh) {
+    if (s._o && s._o.eps) return Promise.resolve(s.episodes);                       // lista M3U já traz os episódios
+    if (s.seriesId == null) return Promise.resolve(s.episodes || []);
+    var c = EPCACHE[s.key], now = Date.now();
+    function usa(eps) {
       if (!s.overview && eps.plot) s.overview = eps.plot;
       if (!s.backdrop && eps.bd) { s.backdrop = s.backdropSm = eps.bd; }
-      EPCACHE[s.key] = eps; s.episodes = eps;
-      return eps;
+      s.episodes = eps; return eps;
+    }
+    if (c && c.length && now - (EPTS[s.key] || 0) < 3600000) return Promise.resolve(usa(c));
+    return (c && c.length ? Promise.resolve({ eps: c, ts: EPTS[s.key] || 0 }) : dbGet("cat", "eps:" + s.seriesId)).then(function (rec) {
+      var has = !!(rec && rec.eps && rec.eps.length), age = has ? now - rec.ts : 0;
+      if (!has || (fresh && age > 6 * 3600000)) return epsFetch(s).then(usa, function (e) { if (has) return usa(rec.eps); throw e; });
+      if (rec.plot && !rec.eps.plot) { rec.eps.plot = rec.plot; rec.eps.bd = rec.bd; }
+      EPCACHE[s.key] = rec.eps; EPTS[s.key] = rec.ts;
+      if (age > 3600000) epsFetch(s).then(function (n) { if (n.length && epSig(n) !== epSig(rec.eps)) { usa(n); if (onNew) onNew(n); } }, function () {});
+      return usa(rec.eps);
     });
   }
   function epTitle(s, ep) {
@@ -2290,8 +2485,11 @@
     if (!eps.length) return null;
     var best = null, bestTs = 0, bi = 0;
     eps.forEach(function (ep, i) { var p = getProg(ep.url); if (p && p.ts > bestTs) { bestTs = p.ts; best = p; bi = i; } });
+    // vale o que está em "Continuar assistindo", mesmo se o provedor tiver trocado o endereço dos episódios
+    var e = recEntry(s.key), ri = e && e.s && (e.ts || 0) > bestTs + 5000 ? epIndex(eps, recEp(e)) : -1;
+    if (ri >= 0) { best = getProg(e.u) || { t: 0, d: 0 }; bi = ri; }
     if (!best) return { ep: eps[0], resume: false, t: 0 };
-    if (best.d && best.t / best.d > 0.92 && bi + 1 < eps.length) return { ep: eps[bi + 1], resume: false, t: 0 };
+    if (best.d && best.t / best.d > 0.92) return { ep: eps[Math.min(bi + 1, eps.length - 1)], resume: false, t: 0 };
     return { ep: eps[bi], resume: true, t: best.t };
   }
 
@@ -2308,7 +2506,7 @@
     if (SG.open) closeSeasonGrid();
     metaSync(it);
     D.it = it; D.zone = "btn"; D.btn = 0; D.col = 0; D.list = []; D.seasons = []; D.mode = ""; D.loading = false;
-    D.tab = it.type === "series" ? "eps" : "sim"; D.simList = null; D.epList = null; D.simCol = 0; D.epCol = 0; D.simBusy = false; D.epErr = false;
+    D.tab = it.type === "series" ? "eps" : "sim"; D.simList = null; D.epList = null; D.simCol = 0; D.epCol = 0; D.simBusy = false; D.epErr = "";
     renderDetailInfo(); renderDetailBtns(); renderDetailLower(true);
     show("detail");
     previewSchedule(it, $("dBg"));
@@ -2331,15 +2529,7 @@
     if (it.type === "series") tmNext(it).then(function (n) { if (D.it === it && n && n.d) { D.next = n; if (!D.det) D.det = { cast: [], crew: "" }; renderDetailExtra(); } });
     ensureMeta(it);
     if (it.type === "series") {
-      D.loading = true; renderDetailBtns(); renderDetailLower(true);
-      loadEpisodes(it).then(function () {
-        if (D.it !== it) return;
-        D.loading = false; setupSeasons(); renderDetailInfo(); renderDetailBtns(); renderDetailLower(true);
-        ackNewEps(it);
-      }, function () {
-        if (D.it !== it) return;
-        D.loading = false; D.epErr = true; renderDetailBtns(); renderDetailLower(true);
-      });
+      detailEps(it);
     } else {
       D.mode = "sim";
       loadCat(it.type, it.cat).then(function (items) {
@@ -2348,13 +2538,35 @@
         for (var i = 0; i < items.length; i++) if (items[i].key === it.key) { pos = i; break; }
         var start = Math.max(0, pos - 10);
         setSim(items.slice(start, start + 31).filter(function (x) { return x.key !== it.key; }).slice(0, SIM_MAX), "", 0);
-      });
+      }, function () {});
       recsFor(it, SIM_MAX, true).then(function (l) {           // sem saga: títulos semelhantes (TMDB) do seu catálogo
         if (D.it !== it || (D.tab === "sim" && D.zone === "track") || (D.simTitle && D.simTitle.indexOf("Saga") === 0) || l.length < 3) return;
         setSim(l, "Títulos semelhantes", 0);
       }, function () {});
     }
   }
+  function detailEps(it) {
+    D.loading = true; D.epErr = ""; renderDetailBtns(); renderDetailLower(true);
+    loadEpisodes(it, function () {                             // chegou episódio novo: entra sem tirar a pessoa de onde está
+      if (D.it !== it || screen !== "detail") return;
+      var sn = D.seasons[D.sIdx], i;
+      D.seasons = []; it.episodes.forEach(function (e) { if (D.seasons.indexOf(e.season) < 0) D.seasons.push(e.season); });
+      i = D.seasons.indexOf(sn); D.sIdx = i < 0 ? 0 : i; if (D.zone !== "season") D.sFocus = D.sIdx; D.done = null; D.epErr = "";
+      D.epList = it.episodes.filter(function (e) { return e.season === D.seasons[D.sIdx]; });
+      if (D.tab === "eps") { D.mode = "eps"; D.list = D.epList; D.col = Math.min(D.col, Math.max(0, D.list.length - 1)); }
+      renderDetailBtns(); renderDetailLower(true); ackNewEps(it);
+    }).then(function (eps) {
+      if (D.it !== it) return;
+      D.loading = false; D.epErr = eps.length ? "" : "nenhum episódio disponível agora";
+      setupSeasons(); renderDetailInfo(); renderDetailBtns(); renderDetailLower(true);
+      if (eps.length) ackNewEps(it);
+    }, function () {
+      if (D.it !== it) return;
+      D.loading = false; D.epErr = "não foi possível carregar os episódios"; renderDetailBtns(); renderDetailLower(true);
+      whyNot().then(function (m) { if (m && D.it === it && D.epErr) { D.epErr = m.charAt(0).toLowerCase() + m.slice(1); renderDetailLower(false); } });
+    });
+  }
+  window.addEventListener("online", function () { setTimeout(function () { if (screen === "detail" && D.epErr && D.it && D.it.type === "series") detailEps(D.it); }, 2000); });
   // lista da aba "Semelhantes"/"Saga"; só aparece na trilha se essa aba estiver aberta
   var SIM_MAX = 7;   // "Semelhantes" mostra no máximo 7 títulos
   function setSim(list, title, at) {
@@ -2585,6 +2797,7 @@
       var nx = nextEpisode(it);
       if (nx) b.push({ label: nx.resume ? "Continuar" : "Assistir", small: "T" + nx.ep.season + " E" + nx.ep.episode, icon: ICO.play,
         act: function () { playEpisode(it, nx.ep, nx.resume ? nx.t : 0, "detail"); } });
+      else b.push({ label: "Tentar de novo", icon: ICO.restart, act: function () { detailEps(it); } });
     }
     var rv = RATE[it.key] ? RATE[it.key].v : 0;
     var fav = isFav(it);
@@ -2592,6 +2805,7 @@
     b.push({ label: "", icon: ICO.up, sub: true, cls: "ico" + (rv > 0 ? " up" : ""), act: function () { rateItem(it, 1); } });
     b.push({ label: "", icon: ICO.down, sub: true, cls: "ico" + (rv < 0 ? " down" : ""), act: function () { rateItem(it, -1); } });
     if (D.trailer) { var tk = D.trailer; b.push({ label: "Trailer", icon: ICO.film, sub: true, act: function () { previewStop(); noteInterest(D.it, "trailer"); launchYouTube(tk); } }); }
+    if (contHas(recEntry(it.key))) b.push({ label: "Tirar de Continuar", icon: ICO.x, sub: true, act: function () { contDrop(it); toast("Tirado de Continuar assistindo"); renderDetailBtns(); } });
     if (BAD[it.key] && BAD[it.key].n >= 2) b.push({ label: "Mostrar de novo", icon: ICO.restart, sub: true, act: function () { clearBad(it); toast("Voltou para a lista"); renderDetailBtns(); } });
     D.btns = b;
     if (D.btn >= b.length) D.btn = b.length - 1;
@@ -2615,7 +2829,7 @@
     // abas
     var tl = detailTabs(), th = "", n = D.list.length, sub = "";
     tl.forEach(function (x, i) { th += '<span data-dt="' + i + '" class="dTab' + (x[0] === D.tab ? " on" : "") + (D.zone === "tabs" && x[0] === D.tab ? " focus" : "") + '">' + esc(x[1]) + "</span>"; });
-    if (D.tab === "eps") sub = D.loading ? "carregando…" : D.epErr ? "não foi possível carregar os episódios" : (D.seasons.length ? "Temporada " + D.seasons[D.sIdx] + " · " : "") + n + (n === 1 ? " episódio" : " episódios");
+    if (D.tab === "eps") sub = D.loading ? "carregando…" : D.epErr ? D.epErr : (D.seasons.length ? "Temporada " + D.seasons[D.sIdx] + " · " : "") + n + (n === 1 ? " episódio" : " episódios");
     else if (D.tab === "sim") {
       var st = D.simTitle || "";
       sub = st.indexOf("Saga") === 0 ? st.replace(/^Saga · /, "") + " · " + n + " filmes no seu catálogo"
@@ -2749,16 +2963,69 @@
   }
   function setCenter(c) { $("osdCenter").className = c || ""; }
   function pmsg(h) { $("playerMsg").innerHTML = h; }
-  function startVideo(url) {
-    pmsg(""); setCenter("spin"); P.badDone = false; statStart();
+  function startVideo(url) { pmsg(""); setCenter("spin"); statStart(); rcStart(); loadVideo(url); }
+  function loadVideo(url) {
     if (!pxFresh()) {                                       // site: renova o tíquete da ponte antes de tocar
-      pxReady().then(function () { if (P.url === url || (P.it && P.it.url === url)) startVideo(url); },
-        function (e) { setCenter(""); pmsg(esc(e.message || String(e))); });
+      pxReady().then(function () { if (P.url === url || (P.it && P.it.url === url)) loadVideo(url); },
+        function (e) { RC.dead = true; setCenter(""); pmsg(esc(e.message || String(e))); });
       return;
     }
     video.src = px(url); video.load();
     var pp = video.play(); if (pp && pp.catch) pp.catch(function () {});
   }
+  /* ---- vídeo que cai, trava ou não abre: tenta de novo sozinho, do ponto onde estava; só depois avisa ----
+     last = onde o vídeo está · mv = quando andou pela última vez · n = tentativas seguidas · dead = desistiu e avisou */
+  var RC = { n: 0, t: null }, RC_W = [1000, 3000, 7000];
+  function rcStart() {
+    var now = Date.now(); clearTimeout(RC.t);
+    RC = { n: 0, t: null, on: false, dead: false, re: false, last: P.mode === "vod" ? P.start || 0 : 0, moves: 0, at: now, mv: now, ok: 0, seek: now, to: 0, end: -1, buf: 0, fim: false };
+  }
+  function vset(t) { RC.seek = RC.mv = Date.now(); RC.last = RC.to = t; RC.fim = false; try { video.currentTime = t; } catch (e) {} }
+  // onde o vídeo está de verdade: quando a conexão cai, há TV que pula para o fim como se ele tivesse terminado
+  // (só vale como fim se a própria pessoa avançou até lá)
+  function posNow() {
+    var t = video.currentTime || 0, d = video.duration;
+    if (RC.fim && d && isFinite(d)) return d;
+    return d && isFinite(d) && t >= d - 1.5 && t - RC.last > 30 && !(RC.to > d - 60 && Date.now() - RC.seek < 8000) ? RC.last : t;
+  }
+  function rcOpen() {
+    RC.on = RC.dead = RC.fim = false; RC.re = true; RC.at = RC.mv = RC.seek = Date.now();
+    if (P.mode === "vod") P.start = RC.last > 5 ? RC.last : 0;
+    setCenter("spin"); loadVideo(P.url);
+  }
+  function rcAgain() { clearTimeout(RC.t); RC.t = null; RC.n = 0; pmsg(""); rcOpen(); }
+  function rcFail() {
+    if (!P.mode || RC.t || RC.dead) return;
+    saveProg();
+    if (window.MaikTV && P.mode === "live" && RC.n < 2) RC.n = 2;      // no Android TV o player já tentou 3 vezes o canal
+    if (navigator.onLine === false || RC.n >= RC_W.length) { rcGiveUp(); return; }
+    RC.on = false; if (P.nuShown) hideNextUp(); if (P.ppShown) hidePostPlay();
+    setCenter("spin"); pmsg("Reconectando…");
+    RC.t = setTimeout(function () { RC.t = null; if (P.mode) rcOpen(); }, RC_W[RC.n++]);
+  }
+  function rcGiveUp() {
+    var c = video.error ? video.error.code : 0, it = P.it, url = P.url, lv = P.mode === "live";
+    var tail = "<br><br><small>OK tenta de novo" + (lv ? " · CH ± troca de canal" : "") + " · Voltar sai</small>";
+    RC.dead = true; setCenter(""); pmsg((lv ? "Este canal não abriu agora." : "Não consegui abrir este vídeo.") + tail);
+    whyNot(true).then(function (m) {
+      if (!RC.dead || P.url !== url) return;
+      if (m) pmsg(esc(m) + tail);
+      else if (c === 3 || c === 4) markBad(it);                       // a lista está em dia e o servidor responde: o problema é este título
+    });
+  }
+  setInterval(function () {                                 // o vídeo começou? está andando?
+    if (screen !== "player" || !P.mode || RC.t || RC.dead || document.hidden) return;
+    var now = Date.now(), b = 0;
+    try { if (video.buffered && video.buffered.length) b = video.buffered.end(video.buffered.length - 1); } catch (e) {}
+    if (b > RC.buf + .3) RC.mv = now;                       // devagar, mas chegando
+    RC.buf = b;
+    if (video.paused || DLG.open || P.seekT != null) { RC.mv = now; return; }
+    if (!RC.on) {
+      if (now - RC.mv > 40000) rcFail();
+      else if (now - RC.at > 10000 && !RC.n && !$("playerMsg").innerHTML) pmsg("<small>O servidor está demorando para responder…</small>");
+    } else if (RC.moves > 3 && now - RC.mv > 30000) rcFail();         // só vale onde o tempo já andou: nem toda TV conta o tempo dos canais
+  }, 2000);
+  window.addEventListener("online", function () { setTimeout(function () { if (screen === "player" && RC.dead) rcAgain(); }, 2000); });
   function liveHelp() {
     $("osdHelp").innerHTML = help([["OK", "Lista de canais"], ["CH ±", "Trocar canal"], ["0–9", "Número"], ["&nbsp;", isFav(P.it) ? "Desfavoritar" : "Favoritar", "y"], ["Voltar", "Sair"]]);
   }
@@ -2790,7 +3057,7 @@
   function playVod(it, url, title, startAt, ep, from, sub) {
     if (screen !== "player") P.from = from || screen;
     else saveProg();
-    P.mode = "vod"; P.it = it; P.url = url; P.ep = ep || null; P.start = startAt || 0; P.seekT = null;
+    P.mode = "vod"; P.it = it; P.url = url; P.ep = ep || null; P.start = startAt || 0; P.seekT = null; P.was = getProg(url); P.t0 = null;
     P.vodStart = Date.now(); P.segs = null; hideSkip(); P.finDone = false;
     hideNextUp(); hidePostPlay(); P.nuDismissed = false; P.ppDismissed = false; P.recs = null; P.recsReq = false; P.tidbAt = null;
     subsOff(); closeSubPanel(); SP.list = null; if (SUB.series !== it.key) SUB.off = 0; SUB.series = it.key;
@@ -2935,12 +3202,17 @@
     playVod(s, ep.url, s.name, startAt, ep, from, "T" + ep.season + " E" + ep.episode + "  ·  " + epTitle(s, ep));
   }
   function saveProg() {
-    if (P.mode !== "vod" || !P.url || !P.it || !video.duration || !isFinite(video.duration) || video.currentTime < 5) return;
-    setProg(P.url, { t: video.currentTime, d: video.duration, ts: Date.now() });
-    if (!P.finDone && video.currentTime / video.duration > 0.9) { P.finDone = true; statFinished(!P.ep); }
-    RECENT = RECENT.filter(function (e) { return e.k !== P.it.key; });
-    RECENT.unshift({ k: P.it.key, u: P.url, l: P.ep ? "T" + P.ep.season + " E" + P.ep.episode : "", ts: Date.now(), s: snap(P.it) });
-    RECENT = RECENT.slice(0, 40);
+    var d = video.duration, t = posNow();
+    if (P.mode !== "vod" || !P.url || !P.it || !d || !isFinite(d) || t < 5) return;
+    if (P.t0 == null) P.t0 = t;
+    // servidor que não sabe pular abre do zero: o ponto antigo só é trocado depois de 1 minuto assistindo
+    if (P.was && P.was.t > t + 60 && t < 120 && t - P.t0 < 60) return;
+    var old = recEntry(P.it.key), now = Math.max(Date.now(), ((old && old.ts) || 0) + 1);      // relógio atrasado não perde para o do celular
+    setProg(P.url, { t: t, d: d, ts: now });
+    if (!P.finDone && t / d > 0.9) { P.finDone = true; statFinished(!P.ep); }
+    RECENT = RECENT.filter(function (e) { return e && e.k !== P.it.key; });
+    RECENT.unshift({ k: P.it.key, u: P.url, l: P.ep ? "T" + P.ep.season + " E" + P.ep.episode : "", ts: now, s: snap(P.it) });
+    RECENT = RECENT.slice(0, REC_MAX);
     pstore("recent3", RECENT);
     pagesDirty = true;
   }
@@ -2950,7 +3222,7 @@
     subsOff(); closeSubPanel();
     hideNextUp(); hidePostPlay();
     scheduleRecs(8000);
-    clearInterval(P.saveT); clearTimeout(P.seekTimer); clearTimeout(P.osdT);
+    clearInterval(P.saveT); clearTimeout(P.seekTimer); clearTimeout(P.osdT); clearTimeout(RC.t); RC.t = null; RC.dead = false;
     donateHide(); closeChanList();
     video.pause(); video.removeAttribute("src"); video.load();
     setCenter(""); pmsg(""); $("seekBubble").className = "";
@@ -2958,6 +3230,7 @@
     P.mode = "";
     if (P.from === "detail" && D.it && wasVod) { show("detail"); refreshDetail(); }
     else showHome();
+    if (AC && AC.on && Object.keys(AC.dirty).length) syncSoon(3000);       // parou de assistir: o celular já pode ver o ponto novo
   }
   function showOsd() {
     if (P.nuShown || P.ppShown) return;
@@ -2985,7 +3258,6 @@
     flag: '<path d="M5.5 21V4M5.5 4.5h12l-2.5 4 2.5 4h-12"/>'
   };
   function osdSvg(n) { return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">' + OSD_IC[n] + "</svg>"; }
-  function nextEpOf() { var eps = P.it && P.it.episodes, i = eps && P.ep ? eps.indexOf(P.ep) : -1; return i >= 0 ? eps[i + 1] || null : null; }
   function osdTopBtns() {
     var l = [{ a: "back", ic: "back", lb: "Voltar" }, { a: "restart", ic: "restart", lb: "Assistir do início" }];
     if (nextEpOf()) l.push({ a: "next", ic: "next", lb: "Próximo episódio" });
@@ -3014,7 +3286,7 @@
   }
   function osdAct(a) {
     if (a === "back") { learnFromSkip(); stopPlayer(); return; }
-    if (a === "restart") { P.seekT = null; try { video.currentTime = 0; } catch (e) {} P.oz = "bar"; renderOsdCtl(); showOsd(); return; }
+    if (a === "restart") { P.seekT = null; vset(0); P.oz = "bar"; renderOsdCtl(); showOsd(); return; }
     if (a === "next") { learnFromSkip(); stepEpisode(1); return; }
     if (a === "subs") { openSubPanel(); return; }
     if (a === "credits") { markCredits(); renderOsdCtl(); showOsd(); return; }
@@ -3049,18 +3321,18 @@
     $("osd").className = "seeking"; updateBar();
     clearTimeout(P.osdT); clearTimeout(P.seekTimer);
     P.seekTimer = setTimeout(function () {
-      try { video.currentTime = P.seekT; } catch (e) {}
+      vset(P.seekT);
       P.seekT = null; sb.className = ""; showOsd();
     }, 750);
   }
-  function togglePause() { if (video.paused) video.play(); else video.pause(); showOsd(); }
+  function togglePause() { if (RC.dead) { rcAgain(); return; } if (video.paused) video.play(); else video.pause(); showOsd(); }
   function zap(dir) {
     var l = P.zap, i = l.indexOf(P.it);
     if (i < 0 || l.length < 2) return;
     playLive(l[(i + dir + l.length) % l.length]);
   }
   function stepEpisode(dir) {
-    var eps = P.it && P.it.episodes, i = eps ? eps.indexOf(P.ep) : -1;
+    var eps = P.it && P.it.episodes, i = epIndex(eps, P.ep);
     if (i < 0 || !eps[i + dir]) { toast(dir > 0 ? "Este é o último episódio" : "Este é o primeiro episódio"); return; }
     saveProg(); playEpisode(P.it, eps[i + dir], 0);
   }
@@ -3121,7 +3393,8 @@
       $("clHead").innerHTML = (multi ? "◀ " : "") + esc(g.title) + (multi ? " ▶" : "") + "<small>Carregando…</small>";
       $("clItems").innerHTML = "";
       var want = P.clG;
-      loadCat("live", g.cat).then(function () { if (P.cl && P.clG === want) renderChanList(); });
+      if (g.fail) { $("clHead").innerHTML = (multi ? "◀ " : "") + esc(g.title) + (multi ? " ▶" : "") + "<small>Não carregou agora · OK tenta de novo</small>"; return; }
+      loadCat("live", g.cat).then(function () { if (P.cl && P.clG === want) renderChanList(); }, function () { g.fail = 1; if (P.cl && P.clG === want) renderChanList(); });
       return;
     }
     var n = items.length;
@@ -3142,6 +3415,7 @@
     if (k === KEY.UP && n) P.clI = (P.clI - 1 + n) % n;
     else if (k === KEY.DOWN && n) P.clI = (P.clI + 1) % n;
     else if (k === KEY.LEFT || k === KEY.RIGHT) { P.clG = (P.clG + (k === KEY.RIGHT ? 1 : -1) + P.groups.length) % P.groups.length; P.clI = 0; }
+    else if (k === KEY.OK && !n) g.fail = 0;
     else if (k === KEY.OK && n) { var c = items[P.clI]; closeChanList(); if (c.key !== P.it.key) playLive(c, null, items); else showOsd(); return; }
     else if (isBack(k)) { closeChanList(); showOsd(); return; }
     renderChanList();
@@ -3393,7 +3667,7 @@
   function doSkip() {
     var seg = P.skip; if (!seg) return;
     seg.done = true; hideSkip();
-    try { video.currentTime = seg.e; } catch (e) {}
+    vset(seg.e);
     showOsd();
   }
   function creditsAt(d) {
@@ -3415,7 +3689,7 @@
   }
   // sinal fraco: você saiu ou pulou para o próximo episódio no fim, antes do botão aparecer
   function learnFromSkip() {
-    var d = video.duration, t = video.currentTime;
+    var d = video.duration, t = posNow();
     if (P.mode !== "vod" || !d || !isFinite(d) || P.nuShown || P.ppShown) return;
     if (t > d * 0.8 && d - t > 3) learnCredits("a", d - t);
   }
@@ -3477,13 +3751,13 @@
     }).then(null, function () {});
   }
   function nextEpOf() {
-    var eps = P.it && P.it.episodes, i = eps && P.ep ? eps.indexOf(P.ep) : -1;
+    var eps = P.it && P.it.episodes, i = epIndex(eps, P.ep);
     return i >= 0 && i + 1 < eps.length ? eps[i + 1] : null;
   }
   function checkCredits() {
     if (P.mode !== "vod" || P.seekT != null) return;
-    var d = video.duration, t = video.currentTime;
-    if (!d || !isFinite(d) || d < 90) return;                // ignora só clipes muito curtos
+    var d = video.duration, t = posNow();
+    if (!d || !isFinite(d) || d < 90 || RC.t) return;        // ignora só clipes muito curtos
     var nx = P.ep ? nextEpOf() : null;
     if (!nx && !P.recsReq && t > d * 0.6 && d >= 600) {                 // pré-carrega sugestões no meio do filme
       P.recsReq = true;
@@ -3591,6 +3865,7 @@
   function playerKey(k) {
     if (P.cl) return chanListKey(k);
     if (SP.open) return subPanelKey(k);
+    if (RC.dead && k === KEY.OK) { rcAgain(); return; }
     if (P.skip && k === KEY.OK && (P.oz || "bar") === "bar") { doSkip(); return; }
     if (P.nuShown && nextUpKey(k)) return;
     if (P.ppShown && postPlayKey(k)) return;
@@ -3626,34 +3901,33 @@
   }
 
   video.addEventListener("loadedmetadata", function () {
-    if (P.mode === "vod" && P.start > 0 && P.start < video.duration - 5) { try { video.currentTime = P.start; } catch (e) {} }
+    if (P.mode === "vod" && P.start > 0 && P.start < video.duration - 5) vset(P.start);
     P.start = 0;
-    if (P.mode === "vod") { loadTidb(); autoSubs(); }
+    if (P.mode === "vod" && !RC.re) { loadTidb(); autoSubs(); }      // reconectando, a legenda escolhida continua a mesma
   });
-  video.addEventListener("playing", function () { pmsg(""); setCenter(""); showOsd(); if (P.it && BAD[P.it.key]) clearBad(P.it); donatePlaying(); });
+  video.addEventListener("playing", function () { RC.on = true; RC.ok = RC.mv = Date.now(); pmsg(""); setCenter(""); showOsd(); if (P.it && BAD[P.it.key]) clearBad(P.it); donatePlaying(); });
   video.addEventListener("waiting", function () { setCenter("spin"); });
   video.addEventListener("pause", function () { updatePP(); if (P.mode === "vod" && !video.ended && screen === "player") { setCenter("pause"); showOsd(); } });
   video.addEventListener("play", function () { updatePP(); if ($("osdCenter").className === "pause") setCenter(""); });
+  video.addEventListener("timeupdate", function () {
+    if (!RC.on || RC.t) return;                             // reabrindo: o zero de quem está carregando não vale como ponto
+    var now = Date.now(), t = posNow();
+    if (t !== RC.last) { RC.last = t; RC.moves++; RC.mv = now; }
+    if (RC.n && now - RC.ok > 20000) RC.n = 0;              // andou bem: a próxima queda começa a contagem de novo
+  });
   video.addEventListener("timeupdate", function () { if ($("osd").className !== "hide") updateBar(); checkCredits(); checkSkip(); });
   video.addEventListener("ended", function () {
-    if (P.mode !== "vod") return;
-    saveProg();
-    var eps = P.it && P.it.episodes, i = eps && P.ep ? eps.indexOf(P.ep) : -1;
-    if (i >= 0 && i + 1 < eps.length) { autoAdvance(); return; }
+    if (!P.mode) return;
+    var d = video.duration, ok = d && isFinite(d);
+    if (P.mode !== "vod" || !RC.moves) { rcFail(); return; }           // canal não termina, e o que nem andou também não
+    // acabou bem antes do fim: foi a conexão que caiu. Se parar duas vezes no mesmo ponto, o arquivo termina ali mesmo
+    if (ok && d - RC.last > Math.max(60, d * 0.04) && Math.abs(RC.last - RC.end) > 15) { RC.end = RC.last; rcFail(); return; }
+    RC.fim = true; saveProg();
+    if (nextEpOf()) { autoAdvance(); return; }
     if (P.recs && P.recs.length) { setCenter(""); showPostPlay(true); return; }   // fim do filme: sugestões
     stopPlayer();
   });
-  video.addEventListener("error", function () {
-    if (!P.mode) return;
-    var ec = video.error ? video.error.code : 0;
-    if ((ec === 3 || ec === 4) && navigator.onLine !== false && !P.badDone) { P.badDone = true; markBad(P.it); }
-    var c = video.error ? video.error.code : 0;
-    setCenter("");
-    pmsg((window.MaikTV ? "Não foi possível abrir este vídeo.<br>O canal ou o servidor da lista pode estar fora do ar."
-      : c === 4 ? "A TV não conseguiu tocar este fluxo.<br>Formato possivelmente não suportado pelo navegador da TV."
-      : c === 2 ? "Erro de rede.<br>Confira sua conexão e os dados de acesso do IPTV."
-      : "Não foi possível reproduzir (erro " + c + ").") + "<br><br><small>Aperte Voltar para sair</small>");
-  });
+  video.addEventListener("error", function () { rcFail(); });
 
   /* ---------------------------------------------------------
      Imagens: fade-in ao carregar, fallback quando falha
@@ -3721,12 +3995,19 @@
   }
   function pruneProgress() {                               // evita acumular milhares de chaves de progresso
     try {
-      var keys = [];
-      for (var i = 0; i < localStorage.length; i++) { var k = localStorage.key(i); if (/(^|\/)prog:/.test(k)) keys.push(k); }
-      if (keys.length < 600) return;
+      var keys = [], fica = {}, i, k;
+      for (i = 0; i < localStorage.length; i++) { k = localStorage.key(i); if (/(^|\/)prog:/.test(k)) keys.push(k); }
+      if (keys.length < 1500) return;
+      for (i = 0; i < localStorage.length; i++) {             // o que está em "Continuar assistindo", em qualquer perfil, nunca sai
+        k = localStorage.key(i);
+        if (/(^|\/)recent3$/.test(k)) (store(k) || []).forEach(function (e) { if (e && e.u) fica[k.slice(0, -7) + "prog:" + e.u] = 1; });
+      }
       keys.map(function (k) { var v = store(k); return { k: k, ts: v && v.ts || 0 }; })
-        .sort(function (a, b) { return a.ts - b.ts; }).slice(0, keys.length - 400)
-        .forEach(function (x) { store(x.k, null); });
+        .sort(function (a, b) { return a.ts - b.ts; }).slice(0, keys.length - 1200)
+        .forEach(function (x) {                                // só neste aparelho: apagar aqui não pode apagar na nuvem nem no celular
+          if (!fica[x.k]) { localStorage.removeItem(x.k); if (AC) { delete AC.meta[x.k]; delete AC.dirty[x.k]; } }
+        });
+      if (AC) acSaveMeta();
     } catch (e) {}
   }
 
@@ -3806,8 +4087,8 @@
         if (i >= list.length) { pstore("epKnown", known); pstore("newEp", NEWEP); if (changed) { pagesDirty = true; scheduleRebuild(); } return res(); }
         if (screen === "player") { setTimeout(next, 5000); return; }
         var s = list[i++];
-        loadEpisodes(s).then(function (eps) {
-          var n = eps.length;
+        loadEpisodes(s, null, true).then(function (eps) {
+          var n = eps.length; if (!n) return;
           if (known[s.key] == null) known[s.key] = n;                      // 1ª vez: só registra
           else if (n > known[s.key] && NEWEP[s.key] !== n - known[s.key]) { NEWEP[s.key] = n - known[s.key]; changed = true; }
         }).then(function () { setTimeout(next, 700); }, function () { setTimeout(next, 700); });
@@ -4296,15 +4577,17 @@
   }
 
   /* ---------------------------------------------------------
-     FAXINA — título ou canal que falha 2 vezes (com pelo menos 10 min
-     entre as tentativas) some das fileiras e da busca por 30 dias.
+     FAXINA — filme ou canal que falha 2 vezes (com pelo menos 10 min
+     entre elas, depois das tentativas automáticas e com a lista em dia)
+     some das categorias e da busca por 30 dias. Série, Minha Lista e
+     "Continuar assistindo" nunca são escondidos.
      Fica em Minha Lista › Escondidos; se voltar a tocar, volta sozinho.
      --------------------------------------------------------- */
   var BAD = store("badItems") || {}, BADV = 0, BADN = 0;
   function badCount() {
     var n = 0, now = Date.now(), ch = false;
-    for (var k in BAD) if (BAD.hasOwnProperty(k)) {
-      if (now - BAD[k].ts > 30 * 86400000) { delete BAD[k]; ch = true; } else if (BAD[k].n >= 2) n++;
+    for (var k in BAD) if (BAD.hasOwnProperty(k)) {         // série não entra: um episódio que falha não esconde a série inteira
+      if (now - BAD[k].ts > 30 * 86400000 || k.indexOf("series:") === 0) { delete BAD[k]; ch = true; } else if (BAD[k].n >= 2) n++;
     }
     if (ch) store("badItems", BAD);
     BADN = n;
@@ -4312,7 +4595,7 @@
   badCount();
   function isBad(it) { var b = it && BAD[it.key]; return !!(b && b.n >= 2); }
   function markBad(it) {
-    if (!it || !it.key || it.type === "mood") return;
+    if (!it || !it.key || it.type === "mood" || it.type === "series") return;
     var b = BAD[it.key] || { n: 0, ts: 0 }, now = Date.now();
     if (!b.n || now - b.ts > 10 * 60000) b.n++;              // tentativas seguidas contam como uma
     b.ts = now; b.s = snap(it); BAD[it.key] = b; store("badItems", BAD);
@@ -4703,8 +4986,14 @@
   function acSaveMeta() { clearTimeout(AC.metaT); AC.metaT = setTimeout(function () { store("syncMeta", AC.meta); store("syncDirty", AC.dirty); }, 1500); }
   function syncNote(k) {
     if (!AC || !AC.on || AC.applying || !SYNC_RE.test(k)) return;
-    AC.meta[k] = Date.now(); AC.dirty[k] = 1; acSaveMeta();
-    clearTimeout(AC.pushT); AC.pushT = setTimeout(syncPush, 15000);
+    AC.meta[k] = Math.max(Date.now(), (AC.meta[k] || 0) + 1); AC.dirty[k] = 1; acSaveMeta();      // nunca "mais velho" que o que já veio da nuvem
+    syncSoon(screen === "player" ? 180000 : 15000);
+  }
+  // marca o envio; se já há um marcado para antes, vale aquele (com o vídeo gravando a cada 5 s, o envio nunca chegava a sair)
+  function syncSoon(ms) {
+    var at = Date.now() + ms;
+    if (AC.pushAt && AC.pushAt <= at) return;
+    clearTimeout(AC.pushT); AC.pushAt = at; AC.pushT = setTimeout(function () { syncPush(); }, ms);
   }
   // ---- minimização: usuário/senha do IPTV saem de tudo que vai para a nuvem ----
   function reEsc(t) { return String(t).replace(/[.*+?^${}()|[\]\\]/g, "\\$&"); }
@@ -4771,11 +5060,13 @@
     return AC.refreshing;
   }
   function rawGet(k) { try { var s = localStorage.getItem(k); return s == null ? null : JSON.parse(s); } catch (e) { return null; } }
-  function syncPush() {
-    clearTimeout(AC.pushT);
+  function syncPush(lido) {                                // lido: acabou de ler a nuvem
+    clearTimeout(AC.pushT); AC.pushAt = 0;
     if (!AC.on || AC.busy) return Promise.resolve();
     var keys = Object.keys(AC.dirty).filter(function (k) { return SYNC_RE.test(k); }).slice(0, 300);
     if (!keys.length) { AC.dirty = {}; acSaveMeta(); return Promise.resolve(); }
+    // a lista de assistidos vai inteira: antes de gravar, junta o que outro aparelho tiver gravado nesse meio-tempo
+    if (lido !== true && keys.some(function (k) { return MERGE_RE.test(k); })) return syncPull().then(function () { return syncPush(true); });
     var patch = {}, rk = {};
     keys.forEach(function (k) {
       var v = rawGet(k), r = scrub(k);
@@ -4783,12 +5074,13 @@
       patch[r] = [AC.meta[k] || Date.now(), v == null ? null : JSON.parse(scrub(JSON.stringify(v)))];
     });
     AC.busy = true;
-    return sbReq("POST", "/rest/v1/rpc/sync_push", { patch: patch }, true).then(function () {
+    return sbReq("POST", "/rest/v1/rpc/sync_push", { patch: patch }, true).then(function (t) {
       AC.busy = false; AC.err = "";
+      if (lido === true && typeof t === "string") AC.rv = t;      // a mudança mais nova da nuvem é a nossa: não precisa baixar tudo de novo
       keys.forEach(function (k) { if (AC.meta[k] === patch[rk[k]][0]) delete AC.dirty[k]; });
       AC.last = Date.now(); acSave(); acSaveMeta();
-      if (Object.keys(AC.dirty).length) return syncPush();
-    }, function (e) { AC.busy = false; AC.err = e.message; AC.pushT = setTimeout(syncPush, 120000); });
+      if (Object.keys(AC.dirty).length) return syncPush(lido);
+    }, function (e) { AC.busy = false; AC.err = e.message; syncSoon(120000); });
   }
   // otimização: primeiro pergunta só "mudou algo?" (poucos bytes); baixa tudo só se mudou
   function syncPull(force) {
@@ -4805,19 +5097,22 @@
             if (!d.hasOwnProperty(rkey)) continue;
             var k = unscrub(rkey);
             if (!SYNC_RE.test(k)) continue;
-            var it = d[rkey]; if (!it || !(it[0] > (AC.meta[k] || 0))) continue;
-            if (it[1] != null && MERGE_RE.test(k)) {             // junta com o que está neste aparelho (nada se perde)
-              var rem = JSON.parse(unscrub(JSON.stringify(it[1]))), mg = mergeRecent(rawGet(k), rem);
-              localStorage.setItem(k, JSON.stringify(mg));
-              if (JSON.stringify(mg) !== JSON.stringify(rem)) back.push(k);
-            } else if (it[1] == null) localStorage.removeItem(k); else localStorage.setItem(k, unscrub(JSON.stringify(it[1])));
+            var it = d[rkey]; if (!it) continue;
+            if (MERGE_RE.test(k)) {                              // assistidos: junta sempre, título por título (nada se perde, não importa quem gravou por último)
+              var loc = rawGet(k) || [], rem = it[1] == null ? [] : JSON.parse(unscrub(JSON.stringify(it[1]))), mg = mergeRecent(loc, rem);
+              if (recSig(mg) !== recSig(loc)) { localStorage.setItem(k, JSON.stringify(mg)); changed = true; }
+              if (recSig(mg, 40) !== recSig(rem, 40)) back.push(k); else { AC.meta[k] = Math.max(it[0], AC.meta[k] || 0); delete AC.dirty[k]; }
+              continue;
+            }
+            if (!(it[0] > (AC.meta[k] || 0))) continue;
+            if (it[1] == null) localStorage.removeItem(k); else localStorage.setItem(k, unscrub(JSON.stringify(it[1])));
             AC.meta[k] = it[0]; delete AC.dirty[k]; changed = true;
           }
         } catch (e) {}
         AC.applying = false; AC.last = Date.now(); AC.err = ""; AC.rv = row.updated_at || rv; acSave(); acSaveMeta();
         if (back.length) {                                    // devolve à nuvem a lista já mesclada
-          var tb = Date.now(); back.forEach(function (bk) { AC.meta[bk] = tb; AC.dirty[bk] = 1; });
-          acSaveMeta(); clearTimeout(AC.pushT); AC.pushT = setTimeout(syncPush, 3000);
+          back.forEach(function (bk) { AC.meta[bk] = Math.max(Date.now(), (AC.meta[bk] || 0) + 1); AC.dirty[bk] = 1; });
+          acSaveMeta(); syncSoon(3000);
         }
         if (changed) acReload();
         return changed;
@@ -4830,9 +5125,10 @@
     (a || []).concat(b || []).forEach(function (e) { if (!e || !e.k) return; var o = by[e.k]; if (!o || (e.ts || 0) > (o.ts || 0)) by[e.k] = e; });
     for (var k in by) if (by.hasOwnProperty(k)) out.push(by[k]);
     out.sort(function (x, y) { return (y.ts || 0) - (x.ts || 0); });
-    return out.slice(0, 40);
+    return out.slice(0, REC_MAX);
   }
-  function syncAll() { return syncPull().then(function () { return syncPush(); }); }
+  function recSig(l, n) { return (l || []).filter(Boolean).slice(0, n || 999).map(function (e) { return e.k + "@" + e.ts; }).join(); }
+  function syncAll() { return syncPull().then(function () { return syncPush(true); }); }
   function acAdoptLocal() {   // 1º login neste aparelho: o que já existe aqui também vai para a conta
     try {
       for (var i = 0; i < localStorage.length; i++) {
@@ -4896,7 +5192,10 @@
     setTimeout(function () { if (AC.on) syncAll(); }, 3000);
     setInterval(function () { if (AC.on && screen !== "player") syncAll(); }, 10 * 60000);
   }
-  document.addEventListener("visibilitychange", function () { if (document.hidden && AC && AC.on) syncPush(); });
+  document.addEventListener("visibilitychange", function () {
+    if (!AC || !AC.on) return;
+    if (document.hidden) syncPush(); else if (screen !== "player" && Date.now() - AC.last > 60000) syncAll();
+  });
 
   /* ---------------------------------------------------------
      CELULAR → TV ("Assistir na TV"): o celular escolhe o título,
@@ -4969,7 +5268,7 @@
     else if (a === "pause") { if (!video.paused) togglePause(); }
     else if (a === "play") { if (video.paused) togglePause(); }
     else if (a === "rel") seekBy(+m.v || 0);
-    else if (a === "seek" && P.mode === "vod") { P.seekT = null; try { video.currentTime = Math.max(0, +m.v || 0); } catch (e) {} showOsd(); }
+    else if (a === "seek" && P.mode === "vod") { P.seekT = null; vset(Math.max(0, +m.v || 0)); showOsd(); }
     else if (a === "next" && P.mode === "vod") { if (P.nuShown) playNextEp(); else stepEpisode(1); }
     else if (a === "stop") stopPlayer();
   }
@@ -5214,7 +5513,7 @@
      ativa, a rodinha sobe/desce as fileiras.
      --------------------------------------------------------- */
   var PTR = { vis: false, move: 0, wheel: 0 };
-  var PTR_ATTRS = ["data-nav", "data-hb", "data-r", "data-db", "data-ds", "data-sg", "data-dc", "data-sk", "data-sr", "data-dl", "data-nu", "data-pp", "data-sp", "data-cl", "data-pf", "data-pk", "data-po", "data-sk2", "data-ac", "data-pa", "data-ob", "data-oc", "data-opp", "data-dt"];
+  var PTR_ATTRS = ["data-nav", "data-hb", "data-r", "data-db", "data-ds", "data-sg", "data-dc", "data-sk", "data-sr", "data-dl", "data-nu", "data-pp", "data-sp", "data-cl", "data-pf", "data-pk", "data-po", "data-sk2", "data-ac", "data-pa", "data-ob", "data-oc", "data-opp", "data-dt", "data-rf"];
   function ptrSetVis(v) { if (PTR.vis === v) return; PTR.vis = v; if (v) document.body.classList.add("ptr"); else document.body.classList.remove("ptr"); }
   function ptrFind(t) {
     while (t && t.nodeType === 1) {
@@ -5255,7 +5554,7 @@
     if (f && f.a === "data-pa") { showAccount("prof"); return; }
     if (!f && screen === "detail" && SG.open) { closeSeasonGrid(); renderDetailLower(false); return; }
     if (!f) {                                                  // clique no vídeo
-      if (screen === "player" && !P.cl && !SP.open && !P.ppShown) { if (P.mode === "vod") togglePause(); else openChanList(); }
+      if (screen === "player" && !P.cl && !SP.open && !P.ppShown) { if (P.mode === "vod" || RC.dead) togglePause(); else openChanList(); }
       return;
     }
     var a = f.a, v = f.v;
@@ -5263,6 +5562,7 @@
       case "data-nav": H.zone = "nav"; H.navIdx = v; navKey(KEY.OK); break;
       case "data-hb": H.zone = "hero"; H.heroBtn = v; heroKey(KEY.OK); break;
       case "data-r": var r = v, c = parseInt(f.el.getAttribute("data-c"), 10); H.zone = "rows"; H.row = r; H.cols[r] = c; applyHomeClass(); rowsKey(KEY.OK); break;
+      case "data-rf": H.zone = "rows"; H.row = v; applyHomeClass(); retryRow(v); break;
       case "data-db": D.zone = "btn"; D.btn = v; detailKey(KEY.OK); break;
       case "data-dt": var t2 = detailTabs()[v]; if (t2) { D.zone = "tabs"; setTab(t2[0]); renderDetailBtns(); renderDetailLower(true); } break;
       case "data-ds": if (v < 0) { D.zone = "season"; renderDetailBtns(); renderDetailLower(false); openSeasonGrid(); break; }
@@ -5346,8 +5646,7 @@
         // ABRE NA HORA com o catálogo salvo; atualiza depois, em segundo plano
         CAT = saved; if (!CAT.recent) CAT.recent = { movie: [], series: [] };
         enterApp();
-        var stale = Date.now() - (CAT.ts || 0) > TTL || TYPES.some(function (t) { return (CAT.cats[t] || []).some(function (c) { return !c.ts; }); });
-        if (stale) setTimeout(function () { syncStart(false); }, 4000);
+        if (catStale()) setTimeout(function () { syncStart(false); }, 4000);
       } else {
         // primeira vez (ou mudou o servidor): limpa cache antigo e baixa só as categorias,
         // a interface abre logo e as fileiras vão sendo preenchidas

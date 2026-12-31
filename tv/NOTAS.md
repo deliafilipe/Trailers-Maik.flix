@@ -1,1 +1,1 @@
-Novo nome: Maik.Flix agora é Maik Player. Logo, ícone e abertura novos. A sua lista, a conta e o histórico continuam iguais.
+As séries não somem mais de Continuar assistindo: ao terminar um episódio, o cartão aponta para o próximo. O app insiste sozinho quando o servidor falha, e o vídeo que cai volta do ponto onde estava.

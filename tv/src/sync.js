@@ -106,14 +106,22 @@
       top: type === "live" ? [] : topAdded(cat, list), mism: mism || 0 });
   }
 
+  // o servidor devolve uma lista (às vezes um objeto numerado); outra coisa é erro
+  function lista(r) {
+    if (!r || typeof r !== "object" || r.user_info) return null;
+    if (typeof r.length === "number") return r;
+    var o = []; for (var k in r) if (r.hasOwnProperty(k)) { if (!r[k] || typeof r[k] !== "object") return null; o.push(r[k]); }
+    return o;
+  }
+
   // ---------- Xtream: uma categoria ----------
   function doCat(m, post) {
-    get(m.url, 60000, function (err, txt) {
+    get(m.url, m.ms || 60000, function (err, txt) {
       if (err) return post({ cmd: "done", job: m.job, err: err });
       var raw;
       try { raw = JSON.parse(txt); } catch (e) { return post({ cmd: "done", job: m.job, err: "Resposta inválida" }); }
-      txt = null;
-      if (!raw || typeof raw.length !== "number") return post({ cmd: "done", job: m.job, err: "Resposta inválida do servidor" });   // erro/limite de conexões: mantém o que já estava salvo
+      txt = null; raw = lista(raw);
+      if (!raw) return post({ cmd: "done", job: m.job, err: "Resposta inválida do servidor" });   // erro/limite de conexões: mantém o que já estava salvo
       var f = COMPACT[m.type], out = new Array(raw.length), wrong = 0;
       for (var i = 0; i < raw.length; i++) {
         if (String(raw[i].category_id) !== String(m.cat)) wrong++;
@@ -131,9 +139,10 @@
       if (err) return post({ cmd: "done", job: m.job, err: err });
       var raw;
       try { raw = JSON.parse(txt); } catch (e) { return post({ cmd: "done", job: m.job, err: "Resposta inválida" }); }
-      txt = null;
+      txt = null; raw = lista(raw);
+      if (!raw) return post({ cmd: "done", job: m.job, err: "Resposta inválida do servidor" });
       var f = COMPACT[m.type], groups = {}, order = [];
-      for (var i = 0; i < (raw ? raw.length : 0); i++) {
+      for (var i = 0; i < raw.length; i++) {
         var c = String(raw[i].category_id);
         if (!groups[c]) { groups[c] = []; order.push(c); }
         groups[c].push(f(raw[i]));

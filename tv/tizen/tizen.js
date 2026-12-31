@@ -78,6 +78,7 @@
   window.FlixVideo = function (el) {
     var av = W && W.avplay, L = {}, mode = "html", url = "", tok = 0, obj = null;
     var st = { paused: true, ended: false, cur: 0, dur: NaN, err: null, prepared: false, seek: null, tried: {} };
+    var soAv = "";                                          // endereço que só tocou no AVPlay: ao reconectar, vai direto para ele
     var api = {};
 
     function emit(t) {
@@ -147,7 +148,7 @@
         av.prepareAsync(function () {
           if (my !== tok) return;
           var d = 0; try { d = av.getDuration(); } catch (e) {}
-          st.dur = d > 0 ? d / 1000 : Infinity;
+          st.dur = d > 0 ? d / 1000 : Infinity; soAv = url;
           emit("loadedmetadata");                      // o app pode pedir para continuar de onde parou aqui
           st.prepared = true;
           if (!st.paused) { try { av.play(); } catch (e) {} emit("play"); emit("playing"); }
@@ -176,8 +177,8 @@
     Object.defineProperty(api, "src", {
       get: function () { return url; },
       set: function (v) {
-        reset(); url = String(v || "");
-        if (url && av && AV_EXT.test(url)) { st.paused = false; toAv(); }
+        reset(); url = String(v || ""); st.tried = {};
+        if (url && av && (AV_EXT.test(url) || url === soAv)) { st.paused = false; toAv(); }
         else el.src = url;
       }
     });
