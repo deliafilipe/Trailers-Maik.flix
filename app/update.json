@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-31T17:44:09Z",
+  "updated": "2026-12-31T17:44:48Z",
   "apk": {
     "versionCode": 36,
     "versionName": "1.0.36",
@@ -9,18 +9,18 @@
     "notes": "Ano Novo no app: abertura com fogos de patinha e contagem regressiva para 2027"
   },
   "tv": {
-    "version": "1.26.0",
-    "url": "https://github.com/deliafilipe/Trailers-Maik.flix/releases/download/tv-1.26.0/com.filipe.flixtv_1.26.0_all.ipk",
-    "sha256": "85a0b47ec6ff924ed04cd11349c4bb2b51eb5c45d5b695d1964fcde4e25a8a90",
-    "notes": "Séries não somem mais de Continuar assistindo, e o app insiste sozinho quando o servidor falha"
+    "version": "1.27.0",
+    "url": "https://github.com/deliafilipe/Trailers-Maik.flix/releases/download/tv-1.27.0/com.filipe.flixtv_1.27.0_all.ipk",
+    "sha256": "084b229464c8c8aaaccd644c14dcf5f55838eb2c636acc2873912e7b1c14e48f",
+    "notes": "Ano Novo no app: fogos de patinha e contagem regressiva para 2027"
   },
   "samsung": {
-    "version": "1.26.0",
-    "url": "https://github.com/deliafilipe/Trailers-Maik.flix/releases/download/tv-1.26.0/MaikPlayer_1.26.0_sem-assinatura.wgt",
-    "sha256": "0be3851f4b72943435d75c42ac1513a2551ec07d0c8e4e7d6c49c8d349750c0f",
-    "project": "https://github.com/deliafilipe/Trailers-Maik.flix/releases/download/tv-1.26.0/MaikPlayer-Samsung_1.26.0_projeto.zip",
-    "projectSha256": "0435c162762edef039d239d787834dba3361e95c10fcdf1c0d9beaef4683037d",
-    "notes": "Séries não somem mais de Continuar assistindo, e o app insiste sozinho quando o servidor falha"
+    "version": "1.27.0",
+    "url": "https://github.com/deliafilipe/Trailers-Maik.flix/releases/download/tv-1.27.0/MaikPlayer_1.27.0_sem-assinatura.wgt",
+    "sha256": "bf95527781f6bbca01c5ce8354b9b82b12bd057e17d2b1f2cd14b3c1d25e20d3",
+    "project": "https://github.com/deliafilipe/Trailers-Maik.flix/releases/download/tv-1.27.0/MaikPlayer-Samsung_1.27.0_projeto.zip",
+    "projectSha256": "fa0c8e540a2f25b880ed12257fc0e79316f1297260801c2fa1b22bd4533ca0a7",
+    "notes": "Ano Novo no app: fogos de patinha e contagem regressiva para 2027"
   },
   "androidtv": {
     "version": "1.26.0",
