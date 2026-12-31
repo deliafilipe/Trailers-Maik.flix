@@ -1,1 +1,1 @@
-As séries não somem mais de Continuar assistindo: ao terminar um episódio, o cartão aponta para o próximo. O app insiste sozinho quando o servidor falha, e o vídeo que cai volta do ponto onde estava.
+Edição de Ano Novo: abertura com fogos em forma de patinha e contagem regressiva para 2027. O tema sai sozinho no dia 6 de janeiro.

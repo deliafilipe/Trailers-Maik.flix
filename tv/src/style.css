@@ -870,3 +870,20 @@ body.ptr .navi:hover, body.ptr .btn:hover, body.ptr .key:hover, body.ptr .pill:h
 @keyframes dnPawOut { from { opacity: 1; transform: scale(1); } to { opacity: 0; transform: translateY(40px) scale(.1); } }
 @-webkit-keyframes dnCount { from { stroke-dashoffset: 0; } to { stroke-dashoffset: 1110; } }
 @keyframes dnCount { from { stroke-dashoffset: 0; } to { stroke-dashoffset: 1110; } }
+
+/* ---------- tema de Ano Novo (31/12 a 5/1, ver festa.js) ---------- */
+#intro.fs { background: #050308; background: -webkit-radial-gradient(50% 100%, ellipse farthest-corner, #3a1206 0%, #14060a 45%, #050308 100%); background: radial-gradient(120% 70% at 50% 100%, #3a1206 0%, #14060a 45%, #050308 100%); }
+.fsTela { position: absolute; left: 0; top: 0; }
+.fsTx { position: absolute; left: 0; right: 0; text-align: center; opacity: 0; -webkit-animation: fsIn .8s .8s forwards; animation: fsIn .8s .8s forwards; }
+@-webkit-keyframes fsIn { from { opacity: 0; -webkit-transform: translateY(18px); } to { opacity: 1; -webkit-transform: none; } }
+@keyframes fsIn { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: none; } }
+.fsAno, .fsOuro { color: #ffd06a; background: -webkit-linear-gradient(top, #fff3c9 0%, #ffd77a 42%, #e09a2b 100%); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; }
+.fsAno { font-weight: 900; line-height: 1; letter-spacing: -.05em; padding-right: .05em; }
+.fsNome { font-size: .27em; font-weight: 900; letter-spacing: -.03em; color: #fff; margin-top: .35em; }
+.fsNome span { color: #ff2a2a; }
+.fsFrase { font-size: .135em; font-weight: 600; color: #e9d9bd; margin-top: .65em; }
+#festaTv { position: absolute; left: 1050px; top: 58px; width: 330px; height: 96px; z-index: 4; display: none; }
+#festaTv.on { display: block; }
+#festaTv canvas { position: absolute; left: -40px; top: 0; width: 156px; height: 96px; }
+#festaTv b { position: absolute; left: 124px; top: 16px; font-size: 36px; font-weight: 900; line-height: 1; letter-spacing: -1px; white-space: nowrap; }
+#festaTv span { position: absolute; left: 125px; top: 58px; font-size: 22px; color: #e9d9bd; white-space: nowrap; text-shadow: 0 2px 10px rgba(0,0,0,.8); }

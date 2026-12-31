@@ -5677,11 +5677,23 @@
 
   /* ---------- abertura animada: só ao ligar o app; qualquer tecla pula; se o vídeo não tocar, segue direto ---------- */
   var INTRO = null;
+  // Ano Novo (festa.js): fogos no lugar do vídeo de abertura e contagem embaixo do relógio
+  function fogosJa() {
+    var box = $("intro"); if (!box || INTRO || box.className) return;
+    var para = Festa.abrir(box, 1920, 1080, function () { introEnd(); });
+    INTRO = { v: { pause: para, removeAttribute: function () {}, load: function () {} }, t: null, m: null };
+    box.className = "on fs";
+  }
+  function festaTv() {
+    var n = $("festaTv"); if (!n || !Festa.festa()) return;
+    Festa.cartao(n, function () { if (screen === "home") fogosJa(); }, true);
+    n.getElementsByTagName("b")[0].className = "fsOuro"; n.className = "on";
+  }
   function introEnd(now) {
     if (!INTRO) return;
     var v = INTRO.v, box = $("intro");
     clearTimeout(INTRO.t); clearTimeout(INTRO.m); INTRO = null;
-    box.className = "on out";
+    box.className += " out";
     setTimeout(function () {
       try { v.pause(); v.removeAttribute("src"); v.load(); } catch (e) {}
       box.innerHTML = ""; box.className = "";
@@ -5689,6 +5701,7 @@
   }
   function introRun() {
     try { if (sessionStorage.getItem("mfIntro")) return; sessionStorage.setItem("mfIntro", "1"); } catch (e) { return; }
+    if (Festa.info()) { fogosJa(); return; }
     var box = $("intro"), v = document.createElement("video");
     if (!box || !v.canPlayType) return;
     INTRO = { v: v, t: null, m: null };
@@ -5708,6 +5721,7 @@
   }
 
   introRun();
+  festaTv();
   start();
   setTimeout(adLoad, 6000);
 })();
