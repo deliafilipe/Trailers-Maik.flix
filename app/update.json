@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-30T22:00:56Z",
+  "updated": "2026-12-31T14:43:45Z",
   "apk": {
     "versionCode": 34,
     "versionName": "1.0.34",
@@ -9,18 +9,18 @@
     "notes": "Busca dentro das categorias e selos 4K, HDR, LEG e DUB nas capas"
   },
   "tv": {
-    "version": "1.25.0",
-    "url": "https://github.com/deliafilipe/Trailers-Maik.flix/releases/download/tv-1.25.0/com.filipe.flixtv_1.25.0_all.ipk",
-    "sha256": "59b8f8b26b46bce4eec0bd24d1901e59263c4ce1ef2e04692f00cbdabbf7f690",
-    "notes": "Novo nome: Maik.Flix agora é Maik Player"
+    "version": "1.26.0",
+    "url": "https://github.com/deliafilipe/Trailers-Maik.flix/releases/download/tv-1.26.0/com.filipe.flixtv_1.26.0_all.ipk",
+    "sha256": "85a0b47ec6ff924ed04cd11349c4bb2b51eb5c45d5b695d1964fcde4e25a8a90",
+    "notes": "Séries não somem mais de Continuar assistindo, e o app insiste sozinho quando o servidor falha"
   },
   "samsung": {
-    "version": "1.25.0",
-    "url": "https://github.com/deliafilipe/Trailers-Maik.flix/releases/download/tv-1.25.0/MaikPlayer_1.25.0_sem-assinatura.wgt",
-    "sha256": "62db7238d5a703e804fda5be5e3f1344ca61b64883b43b11395027b657b49281",
-    "project": "https://github.com/deliafilipe/Trailers-Maik.flix/releases/download/tv-1.25.0/MaikPlayer-Samsung_1.25.0_projeto.zip",
-    "projectSha256": "763222ed27c8dd477ebcb997a897fd07852552b96469295f5e94c77057ad70b5",
-    "notes": "Novo nome: Maik.Flix agora é Maik Player"
+    "version": "1.26.0",
+    "url": "https://github.com/deliafilipe/Trailers-Maik.flix/releases/download/tv-1.26.0/MaikPlayer_1.26.0_sem-assinatura.wgt",
+    "sha256": "0be3851f4b72943435d75c42ac1513a2551ec07d0c8e4e7d6c49c8d349750c0f",
+    "project": "https://github.com/deliafilipe/Trailers-Maik.flix/releases/download/tv-1.26.0/MaikPlayer-Samsung_1.26.0_projeto.zip",
+    "projectSha256": "0435c162762edef039d239d787834dba3361e95c10fcdf1c0d9beaef4683037d",
+    "notes": "Séries não somem mais de Continuar assistindo, e o app insiste sozinho quando o servidor falha"
   },
   "androidtv": {
     "version": "1.25.1",
