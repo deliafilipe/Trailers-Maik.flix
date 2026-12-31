@@ -1,12 +1,12 @@
 {
-  "updated": "2026-12-31T16:38:23Z",
+  "updated": "2026-12-31T17:44:09Z",
   "apk": {
-    "versionCode": 35,
-    "versionName": "1.0.35",
-    "url": "https://github.com/deliafilipe/Trailers-Maik.flix/releases/download/apk-35/MaikPlayer-1.0.35.apk",
-    "sha256": "be0f3b0f72609cac6d0a7e69d84ac4ac275bd504f33388fb2b99e210444d4b17",
+    "versionCode": 36,
+    "versionName": "1.0.36",
+    "url": "https://github.com/deliafilipe/Trailers-Maik.flix/releases/download/apk-36/MaikPlayer-1.0.36.apk",
+    "sha256": "d9e31f7f01d36d3c11f0b44ea5cae21cea9d67299a4d0a9a33a01cb7fefcb8c0",
     "chave": 1,
-    "notes": "Séries não somem mais de Continuar assistindo; se o servidor cair, o vídeo volta do mesmo ponto"
+    "notes": "Ano Novo no app: abertura com fogos de patinha e contagem regressiva para 2027"
   },
   "tv": {
     "version": "1.26.0",
