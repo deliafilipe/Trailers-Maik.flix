@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-31T14:43:45Z",
+  "updated": "2026-12-31T15:58:54Z",
   "apk": {
     "versionCode": 34,
     "versionName": "1.0.34",
@@ -23,8 +23,8 @@
     "notes": "Séries não somem mais de Continuar assistindo, e o app insiste sozinho quando o servidor falha"
   },
   "androidtv": {
-    "version": "1.25.1",
-    "url": "https://github.com/deliafilipe/Trailers-Maik.flix/releases/download/androidtv-1.25.1/MaikPlayer-TV-1.25.1.apk",
-    "sha256": "4eb1872ab68a20d2ed3515f57e7e9c29dbd2d477561377a914a268f92174eb53"
+    "version": "1.26.0",
+    "url": "https://github.com/deliafilipe/Trailers-Maik.flix/releases/download/androidtv-1.26.0/MaikPlayer-TV-1.26.0.apk",
+    "sha256": "2eb9e63c65dbe9a1d584306405967716819405998d7e492f7904a379244c5d13"
   }
 }
