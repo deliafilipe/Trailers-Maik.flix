@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-31T17:44:48Z",
+  "updated": "2026-12-31T17:57:18Z",
   "apk": {
     "versionCode": 36,
     "versionName": "1.0.36",
@@ -23,8 +23,8 @@
     "notes": "Ano Novo no app: fogos de patinha e contagem regressiva para 2027"
   },
   "androidtv": {
-    "version": "1.26.0",
-    "url": "https://github.com/deliafilipe/Trailers-Maik.flix/releases/download/androidtv-1.26.0/MaikPlayer-TV-1.26.0.apk",
-    "sha256": "2eb9e63c65dbe9a1d584306405967716819405998d7e492f7904a379244c5d13"
+    "version": "1.27.0",
+    "url": "https://github.com/deliafilipe/Trailers-Maik.flix/releases/download/androidtv-1.27.0/MaikPlayer-TV-1.27.0.apk",
+    "sha256": "b54a23ce7c78ae6241c62bdc673385b841a2e7e49bedb16a0d6ee3c47456a57a"
   }
 }
